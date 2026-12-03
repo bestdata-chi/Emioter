@@ -1,0 +1,27 @@
+spring:
+  main:
+    banner-mode: console
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:scaffold_system}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123qwe}
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "${DB_TIMEZONE:+08:00}"
+        forceConnectionTimeZoneToSession: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+# 时序数据库连接配置
+time-series-database:
+  # 时序数据库厂商，可选值为 tdengine 或 iotdb
+  database-name: TDengine
+  config:
+    # 如果使用JNI方式连接，端口为6030
+    url: jdbc:TAOS-WS://10.21.135.14:6041/em6?charset=UTF-8
+    username: root
+    password: taosdata
+    database: em9

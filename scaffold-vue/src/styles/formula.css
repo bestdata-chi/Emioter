@@ -1,0 +1,41 @@
+/* ============================================================
+   计算公式配色
+   色号由 utils/formula.ts 按可引用节点分配，组件只引用 .wire-N。
+   仅用于「引用标记」，不承载按钮、状态等其它语义。
+   ============================================================ */
+
+.wire-1 { --wire: var(--wire-1); }
+.wire-2 { --wire: var(--wire-2); }
+.wire-3 { --wire: var(--wire-3); }
+.wire-4 { --wire: var(--wire-4); }
+.wire-5 { --wire: var(--wire-5); }
+.wire-6 { --wire: var(--wire-6); }
+.wire-7 { --wire: var(--wire-7); }
+.wire-8 { --wire: var(--wire-8); }
+.wire-9 { --wire: var(--wire-9); }
+.wire-10 { --wire: var(--wire-10); }
+
+.wire-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wire, var(--ink-faint));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wire, var(--ink-faint)) 15%, transparent);
+}
+
+/* 公式内片段：引用为带色标签，函数加粗，未知标识符标红 */
+.fx-reference {
+  color: var(--wire, var(--blue));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--wire, var(--blue)) 13%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wire, var(--blue)) 22%, transparent);
+}
+.fx-function { color: var(--ink-muted); font-weight: 600; }
+.fx-number { color: var(--ink); }
+.fx-operator { color: var(--ink-soft); }
+.fx-unknown {
+  color: var(--red-text);
+  text-decoration: underline wavy color-mix(in srgb, var(--red) 55%, transparent);
+  text-underline-offset: 3px;
+}
