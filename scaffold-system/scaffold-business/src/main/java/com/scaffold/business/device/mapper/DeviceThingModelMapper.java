@@ -42,6 +42,9 @@ public interface DeviceThingModelMapper {
     @Select("SELECT id, device_code AS deviceCode, device_name AS deviceName FROM czy_device WHERE id = #{id} AND deleted = 0")
     Map<String, Object> selectDevice(@Param("id") Long id);
 
+    @Select("SELECT id, device_code AS deviceCode, device_name AS deviceName FROM czy_device WHERE deleted = 0 ORDER BY device_name, id")
+    List<Map<String, Object>> selectAllDevices();
+
     @Select("""
             SELECT tm.id, tm.code, tm.name, tm.data_type AS dataType, tm.source_type AS sourceType,
                    tm.formula, tm.unit, tm.sort, (SELECT COUNT(*) FROM czy_thing_model c WHERE c.root_id = tm.id AND c.id <> tm.id) AS childCount
@@ -58,7 +61,7 @@ public interface DeviceThingModelMapper {
                    d.category, d.model, d.manufacturer, d.serial_number AS serialNumber,
                    d.location, d.install_date AS installDate, d.status AS deviceStatus,
                    d.communication_status AS communicationStatus, d.remark,
-                   d.network_id AS networkId, n.name AS networkName, n.type AS networkType,
+                   d.network_id AS networkId, n.name AS networkName, n.type AS networkType, d.group_id AS groupId,
                    tm.id AS modelId, tm.code AS modelCode, tm.name AS modelName,
                    tm.data_type AS dataType, tm.source_type AS sourceType, tm.formula, tm.unit, tm.step_value AS stepValue,
                    (SELECT COUNT(*) FROM czy_thing_model c WHERE c.root_id = tm.id AND c.id <> tm.id) AS childCount

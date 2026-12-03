@@ -141,7 +141,7 @@ function levelMeta(row: AlarmRecordRow) {
 </script>
 
 <template>
-  <ListPage title="告警记录" desc="场景条件命中后由引擎自动生成；在这里阅读、处理并留下处置痕迹。" table-title="告警列表" :list="list" :columns="columns" :min-width="1100">
+  <ListPage title="告警记录" desc="" table-title="告警列表" :list="list" :columns="columns" :min-width="1100">
     <template #actions>
       <span class="unread-chip" :class="{ 'is-clean': unread === 0 }">{{ unreadHint }}</span>
       <PermissionButton perm="notify:alarm:read" icon="check" :disabled="unread === 0" @click="markAllRead">全部标为已读</PermissionButton>

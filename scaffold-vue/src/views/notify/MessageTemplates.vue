@@ -226,7 +226,7 @@ async function remove(row: NotifyTemplateRow) {
 </script>
 
 <template>
-  <ListPage title="消息模板" desc="配置场景联动通知使用的短信与邮件模板，内容通过 ${key} 占位符引用参数。" table-title="消息模板列表" :list="list" :columns="columns" :min-width="980">
+  <ListPage title="消息模板" desc="" table-title="消息模板列表" :list="list" :columns="columns" :min-width="980">
     <template #actions>
       <PermissionButton perm="notify:template:add" variant="primary" icon="plus" @click="openCreate">新增模板</PermissionButton>
     </template>

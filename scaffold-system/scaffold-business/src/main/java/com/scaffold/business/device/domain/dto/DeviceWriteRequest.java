@@ -13,6 +13,7 @@ public record DeviceWriteRequest(
         LocalDate installDate,
         Integer status,
         String remark,
-        Long networkId
+        Long networkId,
+        Long groupId
 ) {
 }

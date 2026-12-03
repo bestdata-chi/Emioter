@@ -32,7 +32,8 @@ class DeviceServiceTest {
     private final ForwardRuleService forwardRules = mock(ForwardRuleService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final DeviceService service = new DeviceService(mapper, thingModelMapper, networkMapper,
-            forwardRules, events, mock(TimeSeriesClient.class));
+            mock(com.scaffold.business.device.mapper.DeviceGroupMapper.class), forwardRules, events,
+            mock(TimeSeriesClient.class));
 
     @Test
     void createsDeviceWithStableRandomQrToken() {
@@ -95,6 +96,6 @@ class DeviceServiceTest {
 
     private DeviceWriteRequest request() {
         return new DeviceWriteRequest(" DEV-001 ", "一号设备", "温湿度", "T-1", "厂商", "SN-1",
-                "一层", LocalDate.of(2026, 11, 12), 1, null, 1L);
+                "一层", LocalDate.of(2026, 11, 12), 1, null, 1L, null);
     }
 }

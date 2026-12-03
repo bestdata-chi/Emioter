@@ -246,7 +246,7 @@ async function savePermission() {
 <template>
   <ListPage
     title="角色管理"
-    desc="角色决定用户可见的菜单、可用的按钮以及可查看的数据范围。"
+    desc=""
     table-title="角色列表"
     :list="list"
     :columns="columns"

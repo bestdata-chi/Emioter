@@ -1,6 +1,6 @@
 # 通用后台管理脚手架项目地图
 
-> 用于后续业务开发和排障；“已确认”表示代码链路已核对。`czy_*` 表结构已于 2026-11-13 通过 MySQL 只读连接核验；`czy_notify_template` 与消息中心菜单（V11）、发送配置键与菜单（V12）、场景五表与场景联动菜单（V13）、告警已读/处理字段与告警记录菜单（V14）已于 2026-11-24 应用后核验；数据转发三表、转发列表/转发目标菜单与按钮权限（V15）已于 2026-12-01 应用后核验；新增一级目录「数据中心」并迁入数据监测、转发列表、转发目标（V16）已于 2026-12-02 应用后核验；物模型计算值与公式字段（V17）已于 2026-12-02 应用后核验。
+> 用于后续业务开发和排障；“已确认”表示代码链路已核对。`czy_*` 表结构已于 2026-11-13 通过 MySQL 只读连接核验；`czy_notify_template` 与消息中心菜单（V11）、发送配置键与菜单（V12）、场景五表与场景联动菜单（V13）、告警已读/处理字段与告警记录菜单（V14）已于 2026-11-24 应用后核验；数据转发三表、转发列表/转发目标菜单与按钮权限（V15）已于 2026-12-01 应用后核验；新增一级目录「数据中心」并迁入数据监测、转发列表、转发目标（V16）已于 2026-12-02 应用后核验；物模型计算值与公式字段（V17）已于 2026-12-02 应用后核验；设备分组表、设备归属字段与菜单权限（V18）已于 2026-12-03 应用后核验；历史报表菜单与查询/导出权限（V19）已于 2026-12-03 应用后核验；历史报表菜单迁入数据中心并排第二位（V20）已于 2026-12-03 应用后核验。
 
 ## 一、项目总览
 
@@ -12,7 +12,7 @@
 - Maven 模块：`scaffold-common`、`scaffold-framework`、`scaffold-system`、`scaffold-business`、`scaffold-generator`、`scaffold-admin`。
 - 包名前缀：`com.scaffold`；启动类：`scaffold-system/scaffold-admin/src/main/java/com/scaffold/admin/ScaffoldAdminApplication.java`。
 - 配置：`scaffold-system/scaffold-admin/src/main/resources/application.yml`、`application-dev.yml`；前端代理：`scaffold-vue/vite.config.ts`。
-- 数据库初始化与增量：`scaffold-system/sql/V1__init_schema.sql` 至 `V17__thing_model_calculated_value.sql`；开发工具：`scaffold-admin/src/main/java/com/scaffold/admin/util/DbInit.java`。
+- 数据库初始化与增量：`scaffold-system/sql/V1__init_schema.sql` 至 `V20__move_report_to_data_center.sql`；开发工具：`scaffold-admin/src/main/java/com/scaffold/admin/util/DbInit.java`。
 - 入口规范：`README.md`、`AGENTS.md`、`DESIGN.md`；建筑与工作流已移除。
 
 ## 二、业务术语词典
@@ -56,7 +56,9 @@
 | 日志统计与当日泳道 | 同上 | `service/MonitorStatsService.java` | `mapper/MonitorStatsMapper.java`；两类日志（只读） | 已确认 |
 | 代码生成 | `scaffold-generator/src/main/java/com/scaffold/generator/controller/GeneratorController.java` | `service/GeneratorService.java` | `mapper/GeneratorMapper.java`；`information_schema`、两张生成配置表 | 已确认 |
 | 健康检查 | `scaffold-admin/src/main/java/com/scaffold/admin/controller/HealthController.java` | 无独立业务服务 | 无数据库写入 | 已确认 |
-| 设备管理 | `scaffold-business/src/main/java/com/scaffold/business/device/controller/DeviceController.java` | `business.device.service.DeviceService` | `business.device.mapper.DeviceMapper`；`czy_device` | 代码与本地表结构已核验 |
+| 设备管理 | `scaffold-business/src/main/java/com/scaffold/business/device/controller/DeviceController.java` | `business.device.service.DeviceService` | `business.device.mapper.DeviceMapper`；`czy_device`（`group_id` 为设备分组 ID） | 代码与本地表结构已核验；V18 已执行 |
+| 设备分组 | `scaffold-business/src/main/java/com/scaffold/business/device/controller/DeviceGroupController.java` | `business.device.service.DeviceGroupService` | `business.device.mapper.DeviceGroupMapper`；`czy_device_group` | 代码已实现；单测通过；V18 已执行 |
+| 历史报表 | `scaffold-business/src/main/java/com/scaffold/business/device/controller/HistoryReportController.java` | `business.device.service.HistoryReportService` | 复用 `DeviceService.history` 与 `DeviceThingModelMapper`；时序库测值 | 代码已实现；单测通过；V19 已执行，时序数据待联调 |
 | TCP/UDP 网络接入 | 无独立 HTTP 接口；应用启动加载，网络组件事务提交后刷新 | `business.network.service.NetworkListenerLifecycle`、`business.ingest.InboundMessageService`、`InboundMetadataCache` | `NetworkMapper`、`DeviceMapper`、`DeviceThingModelMapper`；启用的网络组件、设备及绑定物模型 | 本地 TCP/UDP 收包测试已核验；真实设备联调待验收 |
 | 物模型 | `scaffold-business/src/main/java/com/scaffold/business/thingmodel/controller/ThingModelController.java` | `business.thingmodel.service.ThingModelService`；`ThingModelFormula` 安全公式解析与求值 | `business.thingmodel.mapper.ThingModelMapper`；`czy_thing_model`、`czy_device_thing_model` | 本地表结构已核验；公式校验、计算链路单测通过 |
 | 消息模板 | `scaffold-business/src/main/java/com/scaffold/business/notify/controller/NotifyTemplateController.java` | `business.notify.service.NotifyTemplateService`；发送见 `NotifyService`、密钥见 `NotifyConfigService` | `business.notify.mapper.NotifyTemplateMapper`、`NotifyConfigMapper`；`czy_notify_template`、`sys_config` | 本地表结构已核验；发送链路编译通过，真机待联调 |
@@ -82,7 +84,9 @@
 | 登录日志（横带：概览 / 趋势或热力 / 异常 / 明细） | `/monitor/login-log` | `views/monitor/LoginLog.vue` | 同上 + `login-logs/heatmap` | 已确认 |
 | 代码生成（三步流水线抽屉） | `/tool/generator` | `views/tool/Generator.vue` + `components/business/GeneratorPipeline.vue` | `api/portal.ts`；生成器 | 已确认 |
 | 设备管理（列表 / 表单 / 二维码） | `/data-monitor/device` | `views/data-monitor/Devices.vue` + `components/business/QrCode.vue` | `api/device.ts`；设备管理 | 代码已实现，待数据库执行 V3 验证 |
-| 数据监测（设备物模型历史数据） | `/data-monitor/history` | `views/data-monitor/DataHistory.vue` | `api/device.ts`；设备物模型图与历史测值接口；V9 菜单脚本复用 `data:device:list`（设备查看权限） | 前端构建已通过，菜单脚本待目标库核对并执行，时序数据待联调 |
+| 设备分组（列表 / 表单 / 筛选） | `/data-monitor/device-group` | `views/data-monitor/DeviceGroups.vue` | `api/deviceGroup.ts`；分组接口；设备管理页与星图编辑保留 `groupId`，列表与导出按分组筛选 | 代码已实现，V18 已执行 |
+| 历史报表（日/月汇总 + 异步导出） | `/data-monitor/report` | `views/data-monitor/HistoryReport.vue` | `api/report.ts`；报表查询/导出接口（`deviceId` 可空=全部设备）；V19 建菜单、V20 迁入「数据中心」排第二位，权限 `data:report:list/query/export` | 前端类型检查通过；时序数据待联调 |
+| 数据监测（设备物模型历史数据） | `/data-monitor/history` | `views/data-monitor/DataHistory.vue` | `api/device.ts`；设备物模型图与历史测值接口；V9 菜单脚本复用 `data:device:list`（设备查看权限）；「数据导出」按钮按当前设备/时间范围/选中物模型导出 CSV（复用 `utils/csv.ts`） | 前端构建已通过，菜单脚本待目标库核对并执行，时序数据待联调 |
 | 设备扫码详情（公开） | `/device/view/:token` | `views/data-monitor/DevicePublic.vue` | `api/device.ts`；公开设备接口 | 代码已实现，待扫码验收 |
 | 物模型（列表 / 星图 / 多层结构编辑 / 计算值编排） | `/data-monitor/thing-model` | `views/data-monitor/ThingModels.vue`、`components/business/ThingModelStarMap.vue`、`ThingModelNodeEditor.vue`、`ThingModelNodeView.vue`、`ThingModelFormulaDialog.vue` | `api/thingModel.ts`；物模型接口 | 星图加载全部根物模型，支持名称/编码查询、画布及点位拖拽，选中后右侧递归展示配置；计算值在独立弹窗中编排：公式框按引用物模型着色并支持按光标插入，右侧可搜索物模型库，已引用标签可移除，支持手填或随机试算；设备与星图回显公式并悬停显示全文 |
 | 告警记录（列表 / 已读 / 处理） | `/notify/alarm` | `views/notify/AlarmRecords.vue` | `api/alarm.ts`；告警记录接口 | 未读红点 + 加粗、等级色标、阅读与处理双状态标签；行内标为已读、处理（处理方法 + 处理意见）、删除，顶部「全部标为已读」与未读计数；按等级/阅读/处理/日期筛选 |
@@ -127,6 +131,10 @@
 
 **设备管理与扫码**：V3 添加 `数据监测系统 → 设备管理` 菜单及 `data:device:list/add/edit/remove` 权限 → `Devices.vue` 通过 `deviceApi` 调用 `DeviceController` → `DeviceService` / `DeviceMapper` 读写 `czy_device`；二维码指向 `/device/view/:token`，公开接口按随机 token 返回限定字段，软删除后失效。
 
+**设备分组**：V18 新增 `czy_device_group`（分组 ID、名称、状态、备注与四审计字段）并给 `czy_device` 增加 `group_id`（设备分组 ID，空表示未分组），菜单 408 挂在「数据监测系统」下，权限 `data:device-group:list/add/edit/remove`。`DeviceGroups.vue` 通过 `deviceGroupApi` 完成查询、重置、分页、导出与增删改；`DeviceGroupService` 校验名称唯一、删除前检查设备引用（有设备则拒绝），停用分组不出现在设备表单选项中。设备页与星图编辑均回传 `groupId`，避免编辑设备时丢失分组；设备列表按组精确筛选，导出 CSV 增加「分组」列。分组只做归类与筛选，不接角色数据权限。
+
+**历史报表**：V19 新增菜单 409 与权限 `data:report:list/query/export` → `HistoryReport.vue` 默认按全部设备、近 30 天与日粒度自动查询，可选设备（下拉可搜索，清空即全部）、时间区间与粒度（日/月）后调 `reportApi.query` → `HistoryReportController` → `HistoryReportService`。`deviceId` 为 null 表示全部设备：`DeviceThingModelMapper.selectAllDevices` 列出未删除设备后，逐台复用 `DeviceService.history`（已按物模型步长还原精度，时序库查询强制要求设备 ID 故须逐台查），各行携带设备 ID/名称，多设备同名测点按「设备+周期+测点编码」分桶；Java 侧按本地时区的日/月分桶算最大/最小/均值，再按显示精度取整；计算值（`source_type=calculated`）由 `JsonReportParser` 按公式算出后，与上报值以相同格式（扁平编码、同一时间戳、float 值）一起写入时序库，报表同样参与聚合，来源列标注「计算值」；依赖缺失导致计算值未入库时自然没有汇总行。导出提交后立即返回任务号，后台单线程池汇总并用 POI（`poi-ooxml`）生成带样式的 `.xlsx`：首行石板蓝标题、次行元信息（设备/编号/粒度/查询区间/生成时间）、青蓝表头、隔行浅灰蓝底色、数值右对齐、来源列区分设备上报（青蓝）与计算值（琥珀），冻结前三行并开启自动筛选；前端轮询状态后下载。表格与 Excel 均含「设备名称」列，「测点名称」统一为「物模型名称」。任务表在进程内，单实例部署下重启即清空，多实例需换共享队列。其余模块导出仍走 `CsvExport` 保持 CSV 不变。
+
 **物模型配置**：V4 在数据监测系统下添加物模型菜单及 `data:thing-model:list/add/edit/remove` 权限 → `ThingModels.vue` 用递归编辑器一次提交整棵树 → `ThingModelService` 递归校验并事务写入 `czy_thing_model`；结构体必须有子节点，任何末端只能是数字。`parent_id` 表示直接父节点，`root_id` 便于读取整棵树；更新保留根 ID、重建子节点，删除整棵树。物模型是全局元数据，当前没有部门数据权限字段。`source_type=calculated` 时必填 `formula`；`ThingModelFormula` 用白名单递归下降解析引用、四则运算、幂、取余、平方/开方/三角函数及常用函数，不使用脚本执行，拒绝数字常量和未知引用。设备绑定计算值时，服务会检查公式依赖也已在同一设备绑定，绑定弹窗在物模型条目上回显公式，列表中长公式单行省略并悬停显示全文。
 
 **TCP/UDP JSON 上报**：`NetworkListenerLifecycle` 在启动时加载启用的 TCP/UDP 网络组件，按 `config.framing` 处理 TCP 报文边界，UDP 按数据报接收；专用执行线程调用 `InboundMessageService`。服务按传输类型和本机端口读取 `czy_network` 的协议，`SL651` 仅记错误日志；`json_passthrough` 要求报文是含 `deviceCode`（设备编号）的 JSON 对象，再从 `czy_device` 和 `czy_device_thing_model`/`czy_thing_model` 读取设备与绑定物模型，逐层提取数字测值。测值可以是 JSON 数字，也可以是被引号包起来的数字字符串（现场设备常见 `{"high":"2.25"}`）；单个测点无法解析时只跳过该测点并记 warn，不丢弃整包，保证同报文其它测点照常写库。数字测值整理为一个以物模型编码为键、测值为值的 `Map`，如 `{"high":23,"xMove":36}`；结构体末端编码由各级编码以 `_` 连接，如 `{"parent_child":3.23}`。逐项记录物模型编码和测值，并将整个 Map 以 JSON 格式记日志；未绑定的上报字段、缺失的上报测值不进入 Map，固定值按配置进入。计算值在设备上报与固定值解析完成后执行：公式只引用来源为设备上报或固定值的数字节点，所有被引用的设备上报测点必须在本报文齐全且可解析，否则只跳过该计算值并记 WARN；固定系数通过固定值物模型进入公式，公式内数字常量在保存时被拒绝。所有数字测值在解析阶段按所属物模型的 `step_value` 四舍五入（`MeasurementPrecision`：0.01 → 2 位、0.1 → 1 位、1 → 0 位，未配置按 2 位），计算值使用取整后的依赖值参与运算，入库、场景、转发与日志共用同一份数值；读接口再按步长把时序库的 float 还原为带小数位的数值，前端用同一换算补足尾零。设备须启用且绑定入站网络组件。Redis 键 `scaffold:ingest:network:<type>:<port>` 与 `scaffold:ingest:device:<deviceCode>` 均缓存 3600 秒，未查到时缓存字面量 `null`；网络组件、设备、设备绑定物模型及被绑定物模型变更后，在事务提交时删除受影响的键。当前不持久化测值，未配置 TCP 拆包规则时仍需设备端自行保证报文边界。
@@ -147,7 +155,9 @@
 
 | 功能 | 方法与路径 | Controller | 来源 |
 | --- | --- | --- | --- |
-| 设备管理 | `GET/POST /data-monitor/devices`、`PUT/DELETE /data-monitor/devices/{id}`、`GET /data-monitor/devices/export`、`GET /data-monitor/devices/{id}/real-time-data`（实时测值）、`GET /data-monitor/devices/{id}/history`（历史过程线） | `DeviceController` | 代码已实现，时序数据待联调 |
+| 设备管理 | `GET/POST /data-monitor/devices`（`groupId` 按分组筛选）、`PUT/DELETE /data-monitor/devices/{id}`、`GET /data-monitor/devices/export`（含分组列）、`GET /data-monitor/devices/{id}/real-time-data`（实时测值）、`GET /data-monitor/devices/{id}/history`（历史过程线） | `DeviceController` | 代码已实现，时序数据待联调 |
+| 设备分组 | `GET/POST /data-monitor/device-groups`（`keyword`/`status` 筛选）、`GET /data-monitor/device-groups/options`（启用分组，供设备表单）、`GET /data-monitor/device-groups/export`、`PUT/DELETE /data-monitor/device-groups/{id}` | `DeviceGroupController` | 代码已实现；单测通过；V18 已执行 |
+| 历史报表 | `GET /data-monitor/report`（`deviceId` 可空表示全部设备/`startTime`/`endTime`/`granularity`=day\|month 汇总）、`POST /data-monitor/report/export`（提交异步任务）、`GET /data-monitor/report/export/{taskId}`（轮询状态）、`GET /data-monitor/report/export/{taskId}/download`（下载带样式的 XLSX） | `HistoryReportController` | 代码已实现；单测通过（含样式断言）；时序数据待联调 |
 | 扫码详情 | `GET /public/devices/{token}`（匿名，设备档案及绑定物模型）、`GET /public/devices/{token}/real-time-data`（匿名，仅绑定测点的最新测值） | `DeviceController` | 代码已实现，待扫码验收 |
 | 物模型 | `GET/POST /data-monitor/thing-models`、`GET/PUT/DELETE /data-monitor/thing-models/{id}`、`GET /data-monitor/thing-models/export`、`GET /data-monitor/thing-models/calculation-options`（可引用数字节点）、`POST /data-monitor/thing-models/calculation/validate`（公式试算） | `ThingModelController` | V17 已执行；计算与试算单测通过 |
 | 告警记录 | `GET /notify/alarms`、`GET /notify/alarms/export`、`GET /notify/alarms/unread-count`、`PUT /notify/alarms/{id}/read`、`PUT /notify/alarms/read-all`、`PUT /notify/alarms/{id}/handle`、`DELETE /notify/alarms/{id}` | `AlarmRecordController` | 接口冒烟已通过（筛选、已读、批量已读、处理校验、导出、删除） |

@@ -171,7 +171,7 @@ async function remove(row: Menu) {
 <template>
   <ListPage
     title="菜单管理"
-    desc="维护导航目录、页面与按钮权限，配置菜单层级、显示状态和角色授权标识。"
+    desc=""
     table-title="菜单树"
     :list="list"
     :columns="columns"

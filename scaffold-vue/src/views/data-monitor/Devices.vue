@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Field, Modal, Segmented, StatusTag, Switch, TextInput, Button, Select, type Column } from '@/components/ui'
 import { CommunicationStatusTag, DictSelect, FormDialog, ListPage, PermissionButton, QrCode } from '@/components/business'
-import { deviceApi, networkApi, type DeviceRow, type DeviceThingModelGraphNode, type DeviceWriteRequest, type NetworkOption } from '@/api'
+import { deviceApi, deviceGroupApi, networkApi, type DeviceGroupOption, type DeviceRow, type DeviceThingModelGraphNode, type DeviceWriteRequest, type NetworkOption } from '@/api'
 import { useDeviceStatus } from '@/composables/deviceStatus'
 import { useListPage } from '@/composables/list'
 import { confirm } from '@/composables/confirm'
@@ -13,10 +13,10 @@ import DeviceStarMap from '@/components/business/DeviceStarMap.vue'
 import DeviceDataPanel from '@/components/business/DeviceDataPanel.vue'
 import { useViewMode } from '@/composables/view'
 
-type DeviceForm = DeviceWriteRequest & { id?: number }
-const emptyForm = (): DeviceForm => ({ deviceCode: '', deviceName: '', category: '', model: '', manufacturer: '', serialNumber: '', location: '', installDate: null, status: 1, remark: '', networkId: null })
-const list = useListPage<DeviceRow, { keyword: string; category: string; status: string }>({
-  query: { keyword: '', category: '', status: '' },
+type DeviceForm = Omit<DeviceWriteRequest, 'groupId'> & { id?: number; groupId: number | '' | null }
+const emptyForm = (): DeviceForm => ({ deviceCode: '', deviceName: '', category: '', model: '', manufacturer: '', serialNumber: '', location: '', installDate: null, status: 1, remark: '', networkId: null, groupId: '' })
+const list = useListPage<DeviceRow, { keyword: string; category: string; status: string; groupId: string }>({
+  query: { keyword: '', category: '', status: '', groupId: '' },
   fetch: params => deviceApi.list(params),
   exporter: params => deviceApi.export(params),
   exportName: '设备列表.csv',
@@ -37,6 +37,7 @@ const columns: Column[] = [
   { key: 'networkName', title: '网络组件', minWidth: 150 },
   { key: 'model', title: '型号', minWidth: 130 },
   { key: 'location', title: '安装位置', minWidth: 160 },
+  { key: 'groupName', title: '分组', minWidth: 120 },
   { key: 'status', title: '状态', width: 90 },
   { key: 'communicationStatus', title: '通信状态', width: 110 },
   { key: 'createTime', title: '创建时间', minWidth: 150 },
@@ -60,6 +61,14 @@ async function loadNetworkOptions() {
   catch (error) { toastError(error, '网络组件选项加载失败') }
 }
 void loadNetworkOptions()
+const groupOptions = ref<DeviceGroupOption[]>([])
+const groupSelectOptions = computed(() => groupOptions.value.map(item => ({ label: item.name, value: item.id })))
+const groupFilterOptions = computed(() => [{ label: '全部分组', value: '' }, ...groupOptions.value.map(item => ({ label: item.name, value: String(item.id) }))])
+async function loadGroupOptions() {
+  try { groupOptions.value = await deviceGroupApi.options() }
+  catch (error) { toastError(error, '设备分组选项加载失败') }
+}
+void loadGroupOptions()
 const qrUrl = computed(() => qrDevice.value ? `${publicOrigin}/device/view/${encodeURIComponent(qrDevice.value.qrToken)}` : '')
 
 async function loadGraph() {
@@ -117,7 +126,7 @@ function openCreate() {
 }
 
 function openEdit(row: DeviceRow) {
-  Object.assign(form, { ...row, model: row.model ?? '', manufacturer: row.manufacturer ?? '', serialNumber: row.serialNumber ?? '', location: row.location ?? '', installDate: row.installDate ?? null, remark: row.remark ?? '', networkId: row.networkId })
+  Object.assign(form, { ...row, model: row.model ?? '', manufacturer: row.manufacturer ?? '', serialNumber: row.serialNumber ?? '', location: row.location ?? '', installDate: row.installDate ?? null, remark: row.remark ?? '', networkId: row.networkId, groupId: row.groupId ?? '' })
   errors.value = {}
   dialog.value = true
 }
@@ -135,6 +144,7 @@ async function submit() {
     model: form.model?.trim() || null, manufacturer: form.manufacturer?.trim() || null,
     serialNumber: form.serialNumber?.trim() || null, location: form.location?.trim() || null,
     installDate: form.installDate || null, status: form.status, remark: form.remark?.trim() || null, networkId: Number(form.networkId),
+    groupId: form.groupId === '' || form.groupId == null ? null : Number(form.groupId),
   }
   saving.value = true
   try {
@@ -207,6 +217,7 @@ function downloadQr() {
     <template #search>
       <Field label="关键词" wide><TextInput v-model="list.query.keyword" icon="search" placeholder="设备编号 / 名称 / 序列号" clearable @enter="list.search()" /></Field>
       <Field label="设备类型"><TextInput v-model="list.query.category" placeholder="全部类型" clearable @enter="list.search()" /></Field>
+      <Field label="分组"><Select v-model="list.query.groupId" :options="groupFilterOptions" /></Field>
       <Field label="状态"><DictSelect v-model="list.query.status" type="sys_normal_disable" all-label="全部状态" /></Field>
     </template>
     <template #batch="{ ids }"><PermissionButton perm="data:device:remove" variant="text" size="sm" danger @click="batchRemove(ids)">删除</PermissionButton></template>
@@ -215,6 +226,7 @@ function downloadQr() {
     <template #cell-model="{ row }"><span class="muted">{{ row.model || '—' }}</span></template>
     <template #cell-networkName="{ row }"><span class="muted">{{ row.networkName || '未关联' }}</span></template>
     <template #cell-location="{ row }"><span class="muted">{{ row.location || '—' }}</span></template>
+    <template #cell-groupName="{ row }"><span class="muted">{{ row.groupName || '未分组' }}</span></template>
     <template #cell-status="{ row }"><StatusTag :status="row.status" /></template>
     <template #cell-communicationStatus="{ row }"><CommunicationStatusTag v-if="row.status === 1 && row.networkType === 'tcp'" :status="row.communicationStatus" /></template>
     <template #cell-createTime="{ row }"><span class="tnum soft">{{ row.createTime }}</span></template>
@@ -233,6 +245,7 @@ function downloadQr() {
       <Field label="设备名称" required :error="errors.deviceName"><TextInput v-model="form.deviceName" :invalid="!!errors.deviceName" :maxlength="100" placeholder="如：一号温湿度传感器" /></Field>
       <Field label="设备类型" required :error="errors.category"><TextInput v-model="form.category" :invalid="!!errors.category" :maxlength="64" placeholder="如：温湿度传感器" /></Field>
       <Field label="网络组件" required :error="errors.networkId"><Select v-model="form.networkId" :options="networkSelectOptions" placeholder="请选择网络组件" :invalid="!!errors.networkId" /></Field>
+      <Field label="设备分组"><Select v-model="form.groupId" :options="[{ label: '未分组', value: '' }, ...groupSelectOptions]" /></Field>
       <Field label="设备型号"><TextInput v-model="form.model" :maxlength="100" /></Field>
       <Field label="生产厂商"><TextInput v-model="form.manufacturer" :maxlength="100" /></Field>
       <Field label="出厂序列号"><TextInput v-model="form.serialNumber" :maxlength="100" /></Field>

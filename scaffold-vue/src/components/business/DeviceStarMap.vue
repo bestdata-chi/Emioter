@@ -68,7 +68,7 @@ const hoveredModelChildren = computed(() => {
 const editing = ref(false)
 const form = reactive<DeviceWriteRequest>({
   deviceCode: '', deviceName: '', category: '', model: '', manufacturer: '', serialNumber: '',
-  location: '', installDate: null, status: 1, remark: '', networkId: null,
+  location: '', installDate: null, status: 1, remark: '', networkId: null, groupId: null,
 })
 const networkSelectOptions = computed(() => props.networkOptions.map(item => ({ label: item.name + ' · ' + item.type.toUpperCase(), value: item.id })))
 const countModels = (device: DeviceThingModelGraphNode) => device.thingModels.length
@@ -88,7 +88,7 @@ watch(selectedDevice, device => {
     deviceCode: device?.deviceCode ?? '', deviceName: device?.deviceName ?? '', category: device?.category ?? '',
     model: device?.model ?? '', manufacturer: device?.manufacturer ?? '', serialNumber: device?.serialNumber ?? '',
     location: device?.location ?? '', installDate: device?.installDate ?? null, status: device?.status ?? 1,
-    remark: device?.remark ?? '', networkId: device?.networkId ?? null,
+    remark: device?.remark ?? '', networkId: device?.networkId ?? null, groupId: device?.groupId ?? null,
   })
 }, { immediate: true })
 watch(selectedId, id => { if (id !== null && !props.devices.some(device => device.id === id)) selectedId.value = null; showData.value = false; selectedModelId.value = null })
@@ -124,7 +124,7 @@ function cancelEdit() {
     deviceCode: device.deviceCode, deviceName: device.deviceName, category: device.category,
     model: device.model ?? '', manufacturer: device.manufacturer ?? '', serialNumber: device.serialNumber ?? '',
     location: device.location ?? '', installDate: device.installDate ?? null, status: device.status,
-    remark: device.remark ?? '', networkId: device.networkId,
+    remark: device.remark ?? '', networkId: device.networkId, groupId: device.groupId ?? null,
   })
 }
 async function saveEdit() {

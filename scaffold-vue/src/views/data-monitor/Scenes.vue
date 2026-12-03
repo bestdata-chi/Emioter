@@ -343,7 +343,7 @@ const logicHint = computed(() => editor.triggerMode === 'all' ? '所有条件同
 </script>
 
 <template>
-  <ListPage title="场景联动" desc="像配置自动化一样组合触发条件与执行动作；启用后由触发引擎按条件评估执行。" table-title="场景列表" :list="list" :columns="columns" :min-width="980">
+  <ListPage title="场景联动" desc="" table-title="场景列表" :list="list" :columns="columns" :min-width="980">
     <template #actions>
       <PermissionButton perm="data:scene:add" variant="primary" icon="plus" @click="openCreate">新增场景</PermissionButton>
     </template>

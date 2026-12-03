@@ -42,7 +42,7 @@ async function save() {
 
 <template>
   <div class="page">
-    <PageHeader title="发送配置" desc="短信平台与发件邮箱的账号密钥；环境变量同名的值优先于此处，且不可在此修改。">
+    <PageHeader title="发送配置" desc="">
       <PermissionButton perm="notify:config:edit" variant="primary" icon="check" :disabled="loading" @click="save">
         {{ saving ? '保存中…' : '保存配置' }}
       </PermissionButton>

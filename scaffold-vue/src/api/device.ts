@@ -11,6 +11,8 @@ export interface DeviceRow {
   manufacturer: string | null
   serialNumber: string | null
   location: string | null
+  groupId: number | null // 设备分组 ID
+  groupName: string | null // 设备分组名称
   installDate: string | null
   status: number
   communicationStatus: 1 | 2 | 3 // 通信状态：已连接、未连接、未激活
@@ -22,7 +24,7 @@ export interface DeviceRow {
   createTime: string
 }
 
-export type DeviceWriteRequest = Pick<DeviceRow, 'deviceCode' | 'deviceName' | 'category' | 'model' | 'manufacturer' | 'serialNumber' | 'location' | 'installDate' | 'status' | 'remark' | 'networkId'>
+export type DeviceWriteRequest = Pick<DeviceRow, 'deviceCode' | 'deviceName' | 'category' | 'model' | 'manufacturer' | 'serialNumber' | 'location' | 'installDate' | 'status' | 'remark' | 'networkId' | 'groupId'>
 export type PublicDevice = Pick<DeviceRow, 'deviceCode' | 'deviceName' | 'category' | 'model' | 'manufacturer' | 'serialNumber' | 'location' | 'installDate' | 'status'> & {
   thingModels: Array<{ name: string; code: string; sensorCode: string; dataType: 'number' | 'struct'; sourceType: 'report' | 'fixed' | 'calculated'; formula: string; unit: string; stepValue: number | null }>
 }
@@ -60,7 +62,7 @@ export interface DeviceThingModelChild {
   children: DeviceThingModelChild[]
 }
 
-export interface DeviceThingModelGraphNode extends Pick<DeviceRow, 'id' | 'deviceCode' | 'deviceName' | 'category' | 'model' | 'manufacturer' | 'serialNumber' | 'location' | 'installDate' | 'status' | 'communicationStatus' | 'remark' | 'networkId' | 'networkName' | 'networkType'> {
+export interface DeviceThingModelGraphNode extends Pick<DeviceRow, 'id' | 'deviceCode' | 'deviceName' | 'category' | 'model' | 'manufacturer' | 'serialNumber' | 'location' | 'groupId' | 'installDate' | 'status' | 'communicationStatus' | 'remark' | 'networkId' | 'networkName' | 'networkType'> {
   thingModels: Array<Pick<DeviceThingModelOption, 'id' | 'code' | 'name' | 'dataType' | 'sourceType' | 'formula' | 'unit' | 'childCount'> & { stepValue: number | null; children: DeviceThingModelChild[] }>
 }
 

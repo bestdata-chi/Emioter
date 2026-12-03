@@ -16,7 +16,7 @@
 | `scaffold-system` | 后端 Maven 多模块工程 | Java 17+、Spring Boot 3.5、MyBatis、MySQL、Redis、JWT |
 | `scaffold-system/scaffold-business` | 后端业务 Maven 模块 | 设备、网络组件、物模型及 TCP/UDP 接入 |
 | `scaffold-vue` | 管理后台 | Vue 3、TypeScript、Vite 6、Vue Router 4、GSAP 3，自有组件库 |
-| `scaffold-system/sql` | 初始化与增量脚本 | V1–V17：系统、设备、物模型、网络组件、网络协议、设备通信状态、连接台账、消息模板、发送配置、场景联动、告警已读与处理、数据转发、物模型计算值 |
+| `scaffold-system/sql` | 初始化与增量脚本 | V1–V20：系统、设备、物模型、网络组件、网络协议、设备通信状态、连接台账、消息模板、发送配置、场景联动、告警已读与处理、数据转发、物模型计算值、设备分组、历史报表、历史报表菜单迁入数据中心 |
 | `docs` | 当前架构说明 | 后端架构、前后端接口约定和前端组件架构 |
 
 当前包含工作台和 12 个管理页面；建筑、工作流模块已移除。
@@ -46,7 +46,7 @@ export JWT_SECRET="$(openssl rand -hex 32)"
 
 使用 IDE 时将密钥配置到运行环境。未配置或不足 32 字节时后端启动失败；保留同一密钥可让重启前的有效 token 继续验签，更换密钥会使旧 token 失效。
 
-首次创建空的 `scaffold_system` 库后，按 V1 至 V17 顺序导入 SQL；已有数据库由管理员核对当前版本后，按顺序执行尚未应用的增量脚本。V7 为 `czy_network` 增加 `protocol`（应用层协议，默认 `json_passthrough`，即 JSON透传）；V8 为 `czy_device` 增加 `communication_status`（通信状态：1 已连接、2 未连接、3 未激活，默认 3）；V17 为 `czy_thing_model` 增加 `formula`（计算公式）并扩展来源 `calculated`（计算值）。各增量 SQL 顶部包含适用版本或预检查说明；MySQL 客户端须使用 `--default-character-set=utf8mb4`，并通过 `--init-command="SET time_zone='+08:00'"` 设置会话时区。也可在 IDE 运行 `scaffold-admin` 中的 `com.scaffold.admin.util.DbInit`，该工具使用同一组 `DB_*` 变量初始化基础结构；参数 `fix` 会删除整个目标库，仅在核实库名、备份且明确同意重建时使用。
+首次创建空的 `scaffold_system` 库后，按 V1 至 V20 顺序导入 SQL；已有数据库由管理员核对当前版本后，按顺序执行尚未应用的增量脚本。V7 为 `czy_network` 增加 `protocol`（应用层协议，默认 `json_passthrough`，即 JSON透传）；V8 为 `czy_device` 增加 `communication_status`（通信状态：1 已连接、2 未连接、3 未激活，默认 3）；V17 为 `czy_thing_model` 增加 `formula`（计算公式）并扩展来源 `calculated`（计算值）；V18 新增 `czy_device_group`（设备分组）并为 `czy_device` 增加 `group_id`（设备分组 ID）；V19 新增历史报表菜单与查询/导出权限，报表按日/月汇总测值（最大/最小/均值），导出异步执行、不阻塞主线程；V20 将历史报表菜单迁入「数据中心」并排在第二位（仅调整 `parent_id`/`sort`，访问路径不变）。历史报表导出为带样式的 `.xlsx`（POI，标题/元信息/表头/隔行底色/来源着色，冻结表头与自动筛选），其余模块导出仍为 CSV。各增量 SQL 顶部包含适用版本或预检查说明；MySQL 客户端须使用 `--default-character-set=utf8mb4`，并通过 `--init-command="SET time_zone='+08:00'"` 设置会话时区。也可在 IDE 运行 `scaffold-admin` 中的 `com.scaffold.admin.util.DbInit`，该工具使用同一组 `DB_*` 变量初始化基础结构；参数 `fix` 会删除整个目标库，仅在核实库名、备份且明确同意重建时使用。
 
 设备管理二维码包含公开详情页地址。供手机扫码时，前端须通过手机可访问的域名或局域网地址打开；可设置 `VITE_PUBLIC_APP_ORIGIN` 为该地址（例如 `http://192.168.1.10:5173`），否则默认使用当前浏览器地址。公开详情只显示设备编号、名称、类型、型号、厂商、序列号、安装位置、安装日期和状态，删除设备后二维码失效。
 

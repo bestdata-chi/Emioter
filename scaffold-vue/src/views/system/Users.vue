@@ -292,7 +292,7 @@ async function batchRemove(ids: (string | number)[]) {
 <template>
   <ListPage
     title="用户管理"
-    desc="维护后台账号、所属部门、岗位与角色；停用的账号无法登录。"
+    desc=""
     table-title="用户列表"
     :list="list"
     :columns="columns"

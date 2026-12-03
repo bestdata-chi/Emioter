@@ -165,7 +165,7 @@ async function remove(row: Dept) {
 <template>
   <ListPage
     title="部门管理"
-    desc="维护组织架构。部门层级同时决定「本部门及以下」数据权限的范围。"
+    desc=""
     table-title="组织架构"
     :list="list"
     :columns="columns"

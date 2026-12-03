@@ -231,7 +231,7 @@ async function remove(row: ForwardTargetRow) {
 </script>
 
 <template>
-  <ListPage title="转发目标" desc="维护接收单位、负责人和连接配置；新增后选择规则即可完成绑定。" :table-title="selected ? '转发目标详情' : '转发目标卡片'" :hide-pagination="!!selected" :list="list" :columns="[]" card-view>
+  <ListPage title="转发目标" desc="" :table-title="selected ? '转发目标详情' : '转发目标卡片'" :hide-pagination="!!selected" :list="list" :columns="[]" card-view>
     <template #actions><PermissionButton perm="data:forward-target:add" variant="primary" icon="plus" @click="openCreate">新增目标</PermissionButton></template>
     <template #search>
       <Field label="目标信息" wide><TextInput v-model="list.query.keyword" icon="search" placeholder="目标 / 单位 / 负责人" clearable @enter="list.search()"/></Field>

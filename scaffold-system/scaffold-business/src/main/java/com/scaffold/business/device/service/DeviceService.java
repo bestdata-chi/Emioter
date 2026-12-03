@@ -8,6 +8,7 @@ import com.bestdata.em.tsoss.api.DataPoint;
 import com.bestdata.em.tsoss.api.TimeSeriesClient;
 import com.scaffold.business.device.domain.dto.DeviceWriteRequest;
 import com.scaffold.system.domain.vo.IdResponse;
+import com.scaffold.business.device.mapper.DeviceGroupMapper;
 import com.scaffold.business.device.mapper.DeviceMapper;
 import com.scaffold.business.device.mapper.DeviceThingModelMapper;
 import com.scaffold.business.ingest.DeviceMetadataChanged;
@@ -32,37 +33,40 @@ public class DeviceService {
     private final DeviceMapper mapper;
     private final DeviceThingModelMapper thingModelMapper;
     private final NetworkMapper networkMapper;
+    private final DeviceGroupMapper groupMapper;
     private final ForwardRuleService forwardRules;
     private final ApplicationEventPublisher events;
     private final TimeSeriesClient timeSeriesClient;
 
     public DeviceService(DeviceMapper mapper, DeviceThingModelMapper thingModelMapper, NetworkMapper networkMapper,
-            ForwardRuleService forwardRules, ApplicationEventPublisher events, TimeSeriesClient timeSeriesClient) {
+            DeviceGroupMapper groupMapper, ForwardRuleService forwardRules, ApplicationEventPublisher events,
+            TimeSeriesClient timeSeriesClient) {
         this.mapper = mapper;
         this.thingModelMapper = thingModelMapper;
         this.networkMapper = networkMapper;
+        this.groupMapper = groupMapper;
         this.forwardRules = forwardRules;
         this.events = events;
         this.timeSeriesClient = timeSeriesClient;
     }
 
-    public PageResult<Map<String, Object>> list(PageQuery query, String keyword, String category, Integer status) {
+    public PageResult<Map<String, Object>> list(PageQuery query, String keyword, String category, Integer status, Long groupId) {
         PageQuery page = query == null ? new PageQuery(null, null, null, null) : query;
         int pageNum = page.normalizedPageNum();
         int pageSize = page.normalizedPageSize();
-        long total = mapper.count(keyword, category, status);
-        return PageResult.of(mapper.selectPage(keyword, category, status, (pageNum - 1) * pageSize, pageSize),
+        long total = mapper.count(keyword, category, status, groupId);
+        return PageResult.of(mapper.selectPage(keyword, category, status, groupId, (pageNum - 1) * pageSize, pageSize),
                 total, pageNum, pageSize);
     }
 
-    public String export(String keyword, String category, Integer status) {
-        List<List<Object>> rows = mapper.selectPage(keyword, category, status, 0, 5000).stream()
+    public String export(String keyword, String category, Integer status, Long groupId) {
+        List<List<Object>> rows = mapper.selectPage(keyword, category, status, groupId, 0, 5000).stream()
                 .map(row -> Arrays.asList(row.get("deviceCode"), row.get("deviceName"), row.get("category"),
                         row.get("model"), row.get("manufacturer"), row.get("serialNumber"), row.get("location"),
-                        row.get("installDate"), ((Number) row.get("status")).intValue() == 1 ? "正常" : "停用",
+                        row.get("groupName"), row.get("installDate"), ((Number) row.get("status")).intValue() == 1 ? "正常" : "停用",
                         communicationStatusLabel(row), row.get("remark"), row.get("createTime")))
                 .toList();
-        return CsvExport.render(List.of("设备编号", "设备名称", "设备类型", "型号", "厂商", "序列号", "安装位置", "安装日期", "状态", "通信状态", "备注", "创建时间"), rows);
+        return CsvExport.render(List.of("设备编号", "设备名称", "设备类型", "型号", "厂商", "序列号", "安装位置", "分组", "安装日期", "状态", "通信状态", "备注", "创建时间"), rows);
     }
 
     private String communicationStatusLabel(Map<String, Object> row) {
@@ -127,6 +131,7 @@ public class DeviceService {
     public IdResponse create(DeviceWriteRequest request) {
         Map<String, Object> row = validated(request);
         validateNetwork(row);
+        validateGroup(row);
         if (mapper.countCode((String) row.get("deviceCode"), null) > 0) throw new BusinessException("设备编号已存在");
         row.put("qrToken", UUID.randomUUID().toString());
         mapper.insert(row, operator());
@@ -139,6 +144,7 @@ public class DeviceService {
         String oldCode = mapper.selectCodeById(id);
         Map<String, Object> row = validated(request);
         validateNetwork(row);
+        validateGroup(row);
         if (mapper.countCode((String) row.get("deviceCode"), id) > 0) throw new BusinessException("设备编号已存在");
         if (mapper.update(id, row, operator()) == 0) throw new BusinessException("设备不存在或已删除");
         events.publishEvent(new DeviceMetadataChanged(java.util.Arrays.asList(oldCode, (String) row.get("deviceCode"))));
@@ -168,6 +174,7 @@ public class DeviceService {
         row.put("status", request.status() == null ? 1 : request.status());
         row.put("remark", optional(request.remark(), "备注", 500));
         row.put("networkId", request.networkId());
+        row.put("groupId", request.groupId());
         return row;
     }
 
@@ -175,6 +182,13 @@ public class DeviceService {
         Object networkId = row.get("networkId");
         if (!(networkId instanceof Number id)) throw new BusinessException("请选择网络组件");
         if (networkMapper.selectOption(id.longValue()) == null) throw new BusinessException("网络组件不存在或已停用");
+    }
+
+    private void validateGroup(Map<String, Object> row) {
+        Object groupId = row.get("groupId");
+        if (groupId == null) return;
+        if (!(groupId instanceof Number id)) throw new BusinessException("设备分组无效");
+        if (groupMapper.selectById(id.longValue()) == null) throw new BusinessException("设备分组不存在");
     }
 
     private String required(String value, String label, int max) {

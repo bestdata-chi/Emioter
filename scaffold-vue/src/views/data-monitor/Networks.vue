@@ -194,7 +194,7 @@ async function remove(row: NetworkRow) {
 </script>
 
 <template>
-  <ListPage title="网络组件" desc="管理设备接入使用的 TCP、UDP 与 MQTT 传输配置。" table-title="网络组件列表" :list="list" :columns="columns" :min-width="900">
+  <ListPage title="网络组件" desc="" table-title="网络组件列表" :list="list" :columns="columns" :min-width="900">
     <template #actions>
       <PermissionButton perm="data:network:add" variant="primary" icon="plus" @click="create">新增网络组件</PermissionButton>
     </template>

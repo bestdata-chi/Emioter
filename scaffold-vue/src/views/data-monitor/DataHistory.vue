@@ -5,6 +5,7 @@ import Icon from '@/components/Icon.vue'
 import { deviceApi, type DeviceThingModelChild, type DeviceThingModelGraphNode } from '@/api'
 import { Button, DataTable, PageHeader, Pagination, TextInput, type Column } from '@/components/ui'
 import { toastError } from '@/composables/toast'
+import { downloadCsv, type CsvColumn } from '@/utils/csv'
 
 type Model = { code: string; name: string; unit: string | null }
 type Point = { code: string; value: number; time: number }
@@ -55,6 +56,12 @@ function stopTableDrag(event: PointerEvent) {
 function inputDate(time: number) {
   return new Date(time - new Date(time).getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 }
+
+function exportTime(time: number) {
+  const d = new Date(time)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
 const startInput = computed({ get: () => inputDate(startTime.value), set: value => { startTime.value = new Date(value).getTime() } })
 const endInput = computed({ get: () => inputDate(endTime.value), set: value => { endTime.value = new Date(value).getTime() } })
 
@@ -63,6 +70,20 @@ function resetTime() {
   startTime.value = endTime.value - 7 * 24 * 60 * 60 * 1000
   error.value = ''
   void query()
+}
+
+function exportData() {
+  if (!selectedDevice.value || !rows.value.length) return
+  const columns: CsvColumn<HistoryRow>[] = [
+    { title: '时间', value: row => exportTime(Number(row.time)) },
+    ...visibleModels.value.map(model => ({
+      title: `${model.name}${model.unit ? ` (${model.unit})` : ''}`,
+      key: model.code,
+      value: (row: HistoryRow) => row[model.code] ?? '',
+    })),
+  ]
+  const date = new Date().toISOString().slice(0, 10)
+  downloadCsv(`历史数据_${selectedDevice.value.deviceName}_${date}.csv`, columns, rows.value)
 }
 
 function modelsOf(device: DeviceThingModelGraphNode): Model[] {
@@ -217,6 +238,7 @@ onBeforeUnmount(() => { ++requestId; chart?.destroy() })
             <label>结束时间<input v-model="endInput" type="datetime-local" /></label>
             <Button icon="search" :disabled="!selectedDevice || loading" @click="query">查询</Button>
             <Button icon="refresh" @click="resetTime">重置</Button>
+            <Button icon="download" :disabled="!rows.length" @click="exportData">数据导出</Button>
           </div>
         </div>
         <p v-if="error" class="history-message" role="alert">{{ error }}</p>

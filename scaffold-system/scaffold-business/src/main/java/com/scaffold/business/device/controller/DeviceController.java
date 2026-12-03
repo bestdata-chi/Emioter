@@ -28,17 +28,19 @@ public class DeviceController {
     @GetMapping("/api/data-monitor/devices")
     @RequiresPermission("data:device:list")
     public R<PageResult<Map<String, Object>>> list(PageQuery query, @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String category, @RequestParam(required = false) Integer status) {
-        return R.success(service.list(query, keyword, category, status));
+            @RequestParam(required = false) String category, @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) Long groupId) {
+        return R.success(service.list(query, keyword, category, status, groupId));
     }
 
     @GetMapping("/api/data-monitor/devices/export")
     @RequiresPermission("data:device:list")
     public ResponseEntity<String> export(@RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String category, @RequestParam(required = false) Integer status) {
+            @RequestParam(required = false) String category, @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) Long groupId) {
         return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"devices.csv\"")
-                .body(service.export(keyword, category, status));
+                .body(service.export(keyword, category, status, groupId));
     }
 
     @GetMapping("/api/data-monitor/devices/{id}/real-time-data")
