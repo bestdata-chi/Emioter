@@ -7,9 +7,9 @@ import Field from '@/components/ui/Field.vue'
 import TextInput from '@/components/ui/TextInput.vue'
 import Checkbox from '@/components/ui/Checkbox.vue'
 import { ApiError, authApi, portalApi } from '@/api'
-import NeuralNet from '@/components/NeuralNet.vue'
+import LoginField from '@/components/LoginField.vue'
 import { login } from '@/composables/auth'
-import { EASE, afterTwoFrames, gsap, motionSkipped, prefersReducedMotion, trackGlow } from '@/composables/motion'
+import { EASE, gsap, motionSkipped, trackGlow } from '@/composables/motion'
 import { required, validate } from '@/utils/validate'
 import { APP } from '@/data'
 
@@ -28,7 +28,7 @@ const root = ref<HTMLElement | null>(null)
 const card = ref<HTMLElement | null>(null)
 const succeeded = ref(false)
 
-/* ── 左侧仪表：实时时钟（秒针刻度逐格推进）与服务健康 ── */
+/* ── 左半区：实时时钟与服务健康 ── */
 const now = ref(new Date())
 const health = ref<{ ok: boolean; latency: number | null }>({ ok: false, latency: null })
 const clock = computed(() => now.value.toTimeString().slice(0, 8))
@@ -36,12 +36,17 @@ const dateLine = computed(() => {
   const d = now.value
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} · ${'SUN MON TUE WED THU FRI SAT'.split(' ')[d.getDay()]}`
 })
-const TICKS = Array.from({ length: 60 }, (_, i) => {
-  const a = (i / 60) * Math.PI * 2 - Math.PI / 2
-  const major = i % 5 === 0
-  return { i, x1: 50 + Math.cos(a) * (major ? 40 : 43), y1: 50 + Math.sin(a) * (major ? 40 : 43), x2: 50 + Math.cos(a) * 47, y2: 50 + Math.sin(a) * 47, major }
-})
 let clockTimer = 0
+
+/* ── 右下沉底的网关信道读数：纯氛围，模拟链路吞吐 ── */
+const channels = ref([12.4, 9.8, 7.1, 3.6])
+let rateTimer = 0
+function jitterRates() {
+  channels.value = channels.value.map((v) => {
+    const next = v + (Math.random() - 0.48) * 1.8
+    return Math.min(24, Math.max(1.2, next))
+  })
+}
 
 async function probeHealth() {
   const start = performance.now()
@@ -70,10 +75,8 @@ function resetTilt() {
 }
 
 /* ── 登录成功三拍：按钮收拢成圆（放）→ 对勾圆环描出（结）→ 进入外壳 ── */
-const netBurst = ref(0)
 async function playSuccess() {
   succeeded.value = true
-  netBurst.value += 1
   await nextTick()
   const orb = card.value?.querySelector<HTMLElement>('.success-orb')
   if (!orb || motionSkipped()) return
@@ -87,13 +90,6 @@ async function playSuccess() {
     tl.to(orb, { scale: 1.06, duration: 0.16, ease: 'power1.out' }).to(orb, { scale: 1, duration: 0.3, ease: EASE.settle })
   })
 }
-
-const CAPABILITIES = [
-  { icon: 'role', title: '角色与按钮权限', desc: '菜单、按钮两级授权，前后端同一套权限码' },
-  { icon: 'layers', title: '数据权限', desc: '全部 / 本部门及下级 / 本部门 / 本人' },
-  { icon: 'log', title: '操作审计', desc: '登录日志与操作日志自动记录' },
-  { icon: 'code', title: '代码生成', desc: '导入数据表，生成业务模块开发骨架' },
-]
 
 async function refreshCaptcha() {
   captchaLoading.value = true
@@ -136,74 +132,151 @@ async function submit() {
   }
 }
 
-/* ── 一次性开场：本次会话只播一次；任意点击或按键快进而不是硬切 ── */
-const INTRO_KEY = 'scaffold.login-intro'
-let intro: gsap.core.Timeline | null = null
-const fastForward = () => intro?.timeScale(6)
+/* ============================================================
+   点亮链路：鼠标左键点一下画面（Charge）→ 能量场通电（Discharge）
+   → 一条电信号从能量核心飞向右卡的接收端口（Conduct）→ 到达后登录卡弹出（Crystallize）
+   ============================================================ */
+const powered = ref(false)      // 电信号已到达，登录卡接管右区
+const energized = ref(false)    // 能量场已通电
+const thrown = ref(false)       // 已触发接通：提示、触发区、链路虚线都看它
 
-function playIntro() {
+type FieldAnchor = { x: number; y: number; r: number }
+const fieldRef = ref<{ getAnchor: () => FieldAnchor | null } | null>(null)
+const signalOn = ref(false)
+const signalD = ref('')
+const signalPathEl = ref<SVGPathElement | null>(null)
+const signalChargeEl = ref<SVGPathElement | null>(null)
+const signalHeadEl = ref<SVGGElement | null>(null)
+/* 链路中途的接续节点：把能量核心到接收口之间那块空地连起来 */
+const signalNodes = ref<Array<{ x: number; y: number }>>([])
+
+function ignite() {
+  if (thrown.value) return
+  thrown.value = true
+  // 留半拍让触发区先退场，光再射出去
+  window.setTimeout(() => { void runSignal() }, 220)
+}
+
+/** 从能量核心右缘到右卡接收口的飞行弧线 */
+function buildSignalPath() {
+  const box = root.value?.querySelector('.login-canvas')?.getBoundingClientRect()
+  const core = fieldRef.value?.getAnchor()
+  const toEl = root.value?.querySelector('.login-ghost') ?? card.value
+  const to = toEl?.getBoundingClientRect()
+  // 窄屏把接收口藏掉了，没有落点就别画这条线（否则会斜插到左上角）
+  if (!box || !core || !to || to.width < 1) { signalD.value = ''; signalNodes.value = []; return }
+  // 起点压在核心的右缘上：光是从核心里射出去的
+  const x1 = box.left + core.x + core.r * 0.62
+  const y1 = box.top + core.y + core.r * 0.08
+  const x2 = to.left + to.width / 2
+  const y2 = to.top + to.height * 0.42
+  const dx = x2 - x1
+  // 往下压而不是往上拱：线贴着画面下缘走，正好填掉中下方那块空地
+  const dip = Math.min(132, Math.abs(dx) * 0.19)
+  signalD.value = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx * 0.34).toFixed(1)} ${(y1 + dip).toFixed(1)}, ${(x2 - dx * 0.3).toFixed(1)} ${(y2 + dip * 0.86).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`
+  measureNodes()
+}
+
+/** 借一条临时 path 量出线路上的接续点 */
+function measureNodes() {
+  const svg = root.value?.querySelector('.login-signal')
+  if (!svg || !signalD.value) { signalNodes.value = []; return }
+  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  probe.setAttribute('d', signalD.value)
+  svg.appendChild(probe)
+  const len = probe.getTotalLength()
+  signalNodes.value = [0.3, 0.58, 0.82].map((t) => {
+    const pt = probe.getPointAtLength(len * t)
+    return { x: pt.x, y: pt.y }
+  })
+  probe.remove()
+}
+
+async function runSignal() {
+  if (powered.value) return
+  energized.value = true
+  buildSignalPath()
+  if (!signalD.value) { arrive(); return }
+  signalOn.value = true
+  await nextTick()
+  const path = signalPathEl.value
+  const charge = signalChargeEl.value
+  if (motionSkipped() || !path || !charge) { arrive(); return }
+
+  const len = path.getTotalLength()
+  charge.style.strokeDasharray = `${len}`
+  charge.style.strokeDashoffset = `${len}`
+  const head = { p: 0 }
+  gsap.to(charge, { strokeDashoffset: 0, duration: 1.15, ease: 'power1.inOut' })
+  await new Promise<void>((resolve) => {
+    gsap.to(head, {
+      p: 1,
+      duration: 1.15,
+      ease: 'power1.inOut',
+      onUpdate: () => {
+        const point = path.getPointAtLength(len * head.p)
+        signalHeadEl.value?.setAttribute('transform', `translate(${point.x.toFixed(1)},${point.y.toFixed(1)})`)
+      },
+      onComplete: resolve,
+    })
+  })
+  arrive()
+}
+
+function arrive() {
+  signalOn.value = false
+  powered.value = true
   const el = root.value
   if (!el) return
-  let seen = false
-  try { seen = sessionStorage.getItem(INTRO_KEY) === '1' } catch { /* 忽略 */ }
-  if (prefersReducedMotion() || document.hidden) {
-    el.classList.add('is-entrance-ready')
-    return
-  }
-  const q = (s: string) => el.querySelectorAll(s)
-  intro = gsap.timeline({ paused: true, onComplete: () => { intro = null } })
-  intro.set(['.login-brand', '.hero-line', '.cap-item', '.login-card', '.login-plate', '.login-dial'].flatMap(s => [...q(s)]), { opacity: 0, y: 16 })
-  intro.set(q('.dial-tick'), { opacity: 0.15 })
-  intro.add(() => el.classList.add('is-entrance-ready'))
-  // 先对焦品牌 → 标题逐行落定 → 能力逐条接通 → 登录卡交付
-  intro.to(q('.login-brand'), { opacity: 1, y: 0, duration: 0.7, ease: EASE.reveal }, 0)
-  intro.to(q('.hero-line'), { opacity: 1, y: 0, duration: 0.9, ease: EASE.reveal, stagger: 0.08 }, 0.12)
-  intro.to(q('.login-dial'), { opacity: 1, y: 0, duration: 0.9, ease: EASE.reveal }, 0.2)
-  intro.to(q('.dial-tick'), { opacity: 1, duration: 0.3, ease: 'power1.out', stagger: { each: 0.008, from: 'start' } }, 0.3)
-  intro.to(q('.cap-item'), { opacity: 1, y: 0, duration: 0.7, ease: EASE.reveal, stagger: { each: 0.06, from: 'start' } }, 0.36)
-  intro.to(q('.login-plate'), { opacity: 1, y: 0, duration: 0.7, ease: EASE.reveal, stagger: 0.08 }, 0.5)
-  intro.to(q('.login-card'), { opacity: 1, y: 0, duration: 0.8, ease: EASE.glide }, 0.22)
-  intro.add(() => gsap.set(el.querySelectorAll('.login-brand, .hero-line, .cap-item, .login-plate, .login-dial'), { clearProps: 'transform' }))
-  if (seen) intro.timeScale(2.4)
-  try { sessionStorage.setItem(INTRO_KEY, '1') } catch { /* 忽略 */ }
-  afterTwoFrames(() => intro?.play(0))
+  el.classList.add('is-entrance-ready')
+  if (motionSkipped()) return
+  nextTick(() => {
+    const target = card.value
+    if (!target) return
+    gsap.timeline()
+      .fromTo(target, { opacity: 0, y: 30, scale: 0.93, filter: 'blur(14px)' },
+        { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.95, ease: EASE.glide })
+      .add(() => gsap.set(target, { clearProps: 'opacity,transform,filter' }))
+    if (card.value) {
+      tiltX = gsap.quickTo(card.value, 'rotationX', { duration: 0.6, ease: 'power3.out' })
+      tiltY = gsap.quickTo(card.value, 'rotationY', { duration: 0.6, ease: 'power3.out' })
+    }
+  })
 }
 
-// 页面被切到后台时直接走完编排，避免停在隐藏帧
-function onVisibility() {
-  if (document.hidden && intro) intro.progress(1, false)
-}
 
 onMounted(() => {
   refreshCaptcha()
   probeHealth()
   clockTimer = window.setInterval(() => { if (!document.hidden) now.value = new Date() }, 1000)
-  if (card.value && window.matchMedia('(hover: hover)').matches) {
-    tiltX = gsap.quickTo(card.value, 'rotationX', { duration: 0.6, ease: 'power3.out' })
-    tiltY = gsap.quickTo(card.value, 'rotationY', { duration: 0.6, ease: 'power3.out' })
-  }
-  playIntro()
-  window.addEventListener('pointerdown', fastForward, { once: true })
-  window.addEventListener('keydown', fastForward, { once: true })
-  document.addEventListener('visibilitychange', onVisibility)
+  rateTimer = window.setInterval(() => { if (!document.hidden) jitterRates() }, 2600)
+  // 待机就先把链路画出来：布局稳定后再量位置，窗口变化重算
+  requestAnimationFrame(() => requestAnimationFrame(buildSignalPath))
+  window.addEventListener('resize', buildSignalPath)
 })
 onBeforeUnmount(() => {
   window.clearInterval(clockTimer)
-  window.removeEventListener('pointerdown', fastForward)
-  window.removeEventListener('keydown', fastForward)
-  document.removeEventListener('visibilitychange', onVisibility)
-  intro?.kill()
+  window.clearInterval(rateTimer)
+  window.removeEventListener('resize', buildSignalPath)
 })
 </script>
 
 <template>
-  <div ref="root" class="login" @pointermove="trackGlow">
-    <!-- 左：全幅深色画布 + 浮动玻璃面板 -->
+  <div ref="root" class="login" :class="{ 'is-entrance-ready': powered }" @pointermove="trackGlow">
+    <!-- 左：全幅画布 + 三维能量场 -->
     <section class="login-canvas" aria-label="系统介绍">
+      <LoginField ref="fieldRef" :energized="energized" />
       <div class="canvas-grid" aria-hidden="true" />
       <div class="canvas-glow" aria-hidden="true" />
-      <NeuralNet :burst-key="netBurst" />
       <div class="canvas-spot" aria-hidden="true" />
+      <!-- 待机：整块画布是触发区，左键点一下点亮链路 -->
+      <button
+        v-if="!thrown"
+        type="button"
+        class="login-trigger"
+        aria-label="点击接通数据链路"
+        @click="ignite"
+      />
       <div class="login-brand">
         <span class="brand-mark"><span class="brand-dot" /></span>
         <div class="brand-lockup">
@@ -213,61 +286,94 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="canvas-main">
-        <div class="canvas-copy">
-          <!-- <span class="eyebrow hero-line">通用后台底座 · {{ APP.version }}</span>
-          <h1 class="login-title">
-            <span class="hero-line">统一的后台底座，</span>
-            <span class="hero-line">专注业务本身。</span>
-          </h1>
-          <p class="login-lead hero-line">用户、角色、菜单、部门、字典与审计开箱即用，新业务模块只需关注字段与流程。</p> -->
-        </div>
-
-        <!-- 实时时钟：秒针对应的刻度点亮，逐秒推进（导 Conduct） -->
-        <div class="login-dial" aria-hidden="true">
-          <svg viewBox="0 0 100 100">
-            <line
-              v-for="t in TICKS"
-              :key="t.i"
-              :class="['dial-tick', { 'is-major': t.major, 'is-on': t.i <= now.getSeconds() }]"
-              :x1="t.x1" :y1="t.y1" :x2="t.x2" :y2="t.y2"
-            />
-          </svg>
-          <span class="dial-sweep" aria-hidden="true" />
-          <div class="dial-center">
-            <span class="dial-time tnum">{{ clock }}</span>
-            <span class="dial-date">{{ dateLine }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="canvas-plates">
-        <div class="login-plate is-health">
-          <span class="eyebrow">服务状态</span>
-          <span :class="['health-dot', { 'is-ok': health.ok }]" aria-hidden="true" />
-          <b>{{ health.ok ? '运行正常' : health.latency === null ? '连接中断' : '状态异常' }}</b>
-          <span class="tnum plate-sub">{{ health.latency === null ? '—' : `${health.latency} ms` }}</span>
-        </div>
-        <!-- <ul class="login-plate cap-list">
-          <li v-for="cap in CAPABILITIES" :key="cap.title" class="cap-item">
-            <span class="cap-ico"><Icon :name="cap.icon" :size="16" /></span>
-            <span>
-              <span class="cap-title">{{ cap.title }}</span>
-              <span class="cap-desc">{{ cap.desc }}</span>
+        <div class="login-stage">
+          <div class="login-stage-head">
+            <span class="eyebrow">EDGE GATEWAY · 能量核心</span>
+            <span :class="['login-stage-chip', { 'is-on': energized }]" aria-live="polite">
+              <i aria-hidden="true" />{{ powered ? 'LINK ACTIVE' : energized ? 'ENERGIZING' : 'STANDBY' }}
             </span>
-          </li>
-        </ul> -->
+          </div>
+
+          <p class="login-stage-hint">
+            {{ thrown ? '触点闭合，电信号正在握手' : '点击画面 · 接通数据链路' }}
+          </p>
+        </div>
       </div>
+
+      <!-- 服务状态：沉在页面底部，通电后浮上来 -->
+      <dl class="login-rail">
+        <div class="login-rail-cell">
+          <dt>服务状态</dt>
+          <dd><span :class="['health-dot', { 'is-ok': health.ok }]" aria-hidden="true" />{{ health.ok ? '运行正常' : health.latency === null ? '连接中断' : '状态异常' }}</dd>
+        </div>
+        <div class="login-rail-cell">
+          <dt>响应</dt>
+          <dd class="tnum">{{ health.latency === null ? '—' : `${health.latency}ms` }}</dd>
+        </div>
+        <div class="login-rail-cell">
+          <dt>协议</dt>
+          <dd>MQTT / TLS</dd>
+        </div>
+        <div class="login-rail-cell">
+          <dt>本地时间</dt>
+          <dd class="tnum">{{ clock }}</dd>
+        </div>
+        <div class="login-rail-cell">
+          <dt>时区</dt>
+          <dd>UTC+08:00</dd>
+        </div>
+      </dl>
+
+      <!-- 右下沉底的网关信道读数 -->
+      <div class="canvas-log" aria-hidden="true">
+        <div class="canvas-log-head"><i />DATA LINK · LIVE</div>
+        <ol class="canvas-log-list">
+          <li v-for="(v, i) in channels" :key="i">
+            <span>CH-0{{ i + 1 }}</span>
+            <b>{{ v.toFixed(1) }}k <em>pkt/s</em></b>
+          </li>
+        </ol>
+      </div>
+
       <div class="login-foot">{{ APP.copyright }}</div>
     </section>
 
-    <!-- 右：登录卡 -->
+    <!-- 链路：待机时是一条等电的虚线，通电后由电信号沿同一路径跑过去 -->
+    <svg class="login-signal" aria-hidden="true">
+      <template v-if="signalD && !thrown">
+        <path :d="signalD" class="signal-idle" />
+        <g v-for="(n, i) in signalNodes" :key="i" class="signal-node">
+          <circle :cx="n.x.toFixed(1)" :cy="n.y.toFixed(1)" r="4.4" />
+          <circle :cx="n.x.toFixed(1)" :cy="n.y.toFixed(1)" r="1.3" class="signal-node-dot" />
+        </g>
+      </template>
+      <template v-if="signalOn">
+        <path ref="signalPathEl" :d="signalD" class="signal-track" />
+        <path ref="signalChargeEl" :d="signalD" class="signal-charge" />
+        <g ref="signalHeadEl" class="signal-head">
+          <circle r="12" class="signal-halo" />
+          <circle r="6.5" class="signal-core" />
+          <circle r="2.2" class="signal-pin" />
+        </g>
+      </template>
+    </svg>
+
+    <!-- 右：接收端口 → 登录卡 -->
     <section class="login-side" @pointermove="onTilt" @pointerleave="resetTilt">
+      <Transition name="ghost">
+        <div v-if="!powered" class="login-ghost" aria-hidden="true">
+          <span class="ghost-port">
+            <i /><i /><i />
+          </span>
+          <span class="ghost-tag">AUTH · RX</span>
+          <span class="ghost-note">等待链路接通</span>
+        </div>
+      </Transition>
+
       <div ref="card" class="login-card m-float m-glow" role="region" aria-labelledby="login-heading" @pointermove="trackGlow">
         <span class="glow-layer" aria-hidden="true" />
         <div class="login-card-inner">
-          <!-- <span class="eyebrow">账号登录</span> -->
           <h2 id="login-heading" class="login-card-title">登录</h2>
-          <!-- <p class="login-card-sub">使用管理员分配的账号登录系统</p> -->
 
           <form class="login-form" novalidate @submit.prevent="submit">
             <Field label="账号" :error="errors.username">

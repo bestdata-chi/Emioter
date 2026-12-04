@@ -73,12 +73,30 @@
   background: #0f1214;
   overflow: clip;
 }
-.login:not(.is-entrance-ready) .login-brand,
-.login:not(.is-entrance-ready) .hero-line,
-.login:not(.is-entrance-ready) .cap-item,
-.login:not(.is-entrance-ready) .login-plate,
-.login:not(.is-entrance-ready) .login-dial,
-.login:not(.is-entrance-ready) .login-card { opacity: 0; }
+/* 待机只差登录卡：画布上的核心舞台与数据轨全程可见 */
+.login:not(.is-entrance-ready) .login-card { opacity: 0; pointer-events: none; }
+.login:not(.is-entrance-ready) .canvas-grid,
+.login:not(.is-entrance-ready) .canvas-glow { opacity: .5; }
+.canvas-grid, .canvas-glow { transition: opacity .9s ease; }
+/* HUD 四角标记：把画布收成一块监控视窗 */
+.login-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: .5;
+  --hud: rgba(130, 221, 45, .34);
+  background:
+    linear-gradient(var(--hud), var(--hud)) 0 0 / 22px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 0 0 / 1px 22px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 100% 0 / 22px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 100% 0 / 1px 22px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 0 100% / 22px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 0 100% / 1px 22px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 100% 100% / 22px 1px no-repeat,
+    linear-gradient(var(--hud), var(--hud)) 100% 100% / 1px 22px no-repeat;
+}
 
 /* 全屏画布：登录表单与仪表共用同一背景 */
 .login-canvas {
@@ -95,28 +113,40 @@
   background: #0f1214;
   box-shadow: none;
 }
+/* 三维能量场：整块画布的底，网格与光晕叠在它之上 */
+.login-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* 透明底 + screen 叠加：只在有光的地方提亮，背景仍由 CSS 决定 */
+  mix-blend-mode: screen;
+}
+.login-field-canvas { display: block; width: 100%; height: 100%; }
 .canvas-grid {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
+  pointer-events: none;
   background:
-    linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 56px 56px,
-    linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 56px 56px;
-  mask-image: radial-gradient(90% 80% at 60% 45%, #000 30%, transparent 100%);
+    linear-gradient(rgba(255, 255, 255, .038) 1px, transparent 1px) 0 0 / 56px 56px,
+    linear-gradient(90deg, rgba(255, 255, 255, .038) 1px, transparent 1px) 0 0 / 56px 56px;
+  mask-image: radial-gradient(90% 80% at 40% 45%, #000 25%, transparent 100%);
 }
 .canvas-glow {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
+  pointer-events: none;
   background:
-    radial-gradient(40% 45% at 72% 42%, rgba(130, 221, 45, .2), transparent 70%),
-    radial-gradient(35% 40% at 18% 92%, rgba(76, 141, 255, .18), transparent 70%);
+    radial-gradient(42% 46% at 62% 42%, rgba(130, 221, 45, .075), transparent 70%),
+    radial-gradient(38% 42% at 16% 88%, rgba(76, 141, 255, .1), transparent 70%);
 }
 /* 指针光：坐标由 trackGlow 写入 --px / --py，悬停时淡入 */
 .canvas-spot {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 2;
   pointer-events: none;
   opacity: 0;
   transition: opacity .35s ease;
@@ -124,6 +154,26 @@
 }
 @media (hover: hover) {
   .login:hover .canvas-spot { opacity: 1; }
+}
+/* 待机整块画布就是触发区：鼠标左键点一下即通电，键盘 Tab 进来一路 Enter */
+.login-trigger {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 待机时右半区还没有可交互内容，别让它挡住这块触发区 */
+.login:not(.is-entrance-ready) .login-side { pointer-events: none; }
+.login-trigger:focus-visible {
+  outline: 2px solid rgba(130, 221, 45, .8);
+  outline-offset: -10px;
+  border-radius: 6px;
 }
 .login-brand { display: flex; align-items: center; gap: 16px; }
 .login-brand .brand-lockup { min-width: 0; }
@@ -182,93 +232,238 @@
 }
 .login-canvas .eyebrow { color: rgba(255, 255, 255, .5); }
 
-.canvas-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; width: 50%; padding: 40px 0 24px; }
-.canvas-copy { display: flex; flex-direction: column; gap: 18px; max-width: 600px; min-width: 0; }
-.login-title {
+/* 左半区舞台：以核心为轴心的仪表矩阵，居中于左半幅 */
+.canvas-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50%;
+  min-height: 0;
+  padding: 12px 0;
+}
+.login-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
-  font-size: clamp(34px, 3.5vw, 58px);
-  font-weight: 760;
-  line-height: 1.08;
-  letter-spacing: -.04em;
-  color: #fff;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(430px, 100%);
+  /* 首行贴顶、提示贴底，中间整块留给能量核心；矮视口跟着收，别顶穿品牌行 */
+  min-height: min(604px, calc(100dvh - 268px));
 }
-.login-title .hero-line { white-space: nowrap; }
-.login-lead { display: block; max-width: 460px; font-size: 14.5px; line-height: 1.75; color: rgba(255, 255, 255, .62); text-wrap: pretty; }
+.login-stage-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; align-self: stretch; }
+.login-stage-head .eyebrow { color: rgba(255, 255, 255, .52); text-shadow: 0 1px 10px rgba(0, 0, 0, .9); }
+.login-stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .04);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  color: rgba(255, 255, 255, .48);
+  transition: color .4s ease, border-color .4s ease, background .4s ease;
+}
+.login-stage-chip i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, .4); flex: none; }
+.login-stage-chip.is-on {
+  color: #dff7c9;
+  border-color: rgba(130, 221, 45, .34);
+  background: rgba(130, 221, 45, .07);
+}
+.login-stage-chip.is-on i { background: var(--lime); box-shadow: 0 0 8px rgba(130, 221, 45, .9); }
 
-.login-dial { position: relative; width: clamp(200px, 21vw, 300px); aspect-ratio: 1; flex: none; translate: -400px 0; }
-/* 窄屏左移 400px 会把刻度切出画布，收一点 */
-@media (max-width: 1439px) {
-  .login-dial { translate: -300px 0; }
+.login-stage-hint {
+  margin: 0;
+  transition: opacity .4s ease;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: .06em;
+  color: rgba(255, 255, 255, .44);
+  min-height: 18px;
 }
-.login-dial svg { width: 100%; height: 100%; overflow: visible; }
-.dial-tick { stroke: rgba(255, 255, 255, .16); stroke-width: .7; stroke-linecap: round; transition: stroke .35s ease; }
-.dial-tick.is-major { stroke-width: 1.1; stroke: rgba(255, 255, 255, .3); }
-.dial-tick.is-on { stroke: var(--lime); }
-/* 雷达扫掠：光束只走刻度外环，不压中间读数 */
-.dial-sweep {
+.login-stage-hint::before {
+  content: '';
+  display: inline-block;
+  width: 5px; height: 5px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--lime);
+  vertical-align: 1px;
+  animation: hint-blink 1.8s ease-in-out infinite;
+}
+@keyframes hint-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+/* ── 服务状态：沉在页面底边，通电后整体浮起 ─────────────────── */
+.login-rail {
+  position: absolute;
+  left: 40px;
+  bottom: 0;
+  z-index: 3;
+  margin: 0;
+  width: min(624px, calc(56% - 40px));
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1.1fr 1.1fr;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-bottom: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: rgba(11, 16, 18, .78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -12px 44px rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(18px) saturate(1.1);
+  overflow: hidden;
+  /* 待机时只露一条边，像沉在屏幕下方；通电后浮上来 */
+  transform: translateY(calc(100% - 40px));
+  opacity: .55;
+  transition: transform .95s var(--ease-premium), opacity .7s ease;
+}
+.login.is-entrance-ready .login-rail { transform: translateY(-26px); opacity: 1; }
+/* 接通后提示退场，右侧登录卡接管焦点 */
+.login.is-entrance-ready .login-stage-hint { opacity: 0; }
+.login-rail-cell { padding: 12px 13px; border-left: 1px solid rgba(255, 255, 255, .07); min-width: 0; }
+.login-rail-cell:first-child { border-left: 0; }
+.login-rail-cell dt { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: rgba(255, 255, 255, .4); }
+.login-rail-cell dd { margin: 6px 0 0; display: flex; align-items: center; gap: 7px; font-size: 12px; color: rgba(255, 255, 255, .84); white-space: nowrap; opacity: 0; transition: opacity .45s ease; }
+/* 沉底时只露标签，读数等浮上来再亮，避免半截文字 */
+.login.is-entrance-ready .login-rail-cell dd { opacity: 1; transition-delay: .32s; }
+.health-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--red); box-shadow: 0 0 0 3px rgba(255, 90, 80, .18); flex: none; }
+.health-dot.is-ok { background: var(--lime); box-shadow: 0 0 0 3px rgba(130, 221, 45, .18), 0 0 10px rgba(130, 221, 45, .6); }
+
+/* ── 右下沉底的信道读数：把右下角的空间撑起来 ─────────────── */
+.canvas-log {
+  position: absolute;
+  right: 40px;
+  bottom: 54px;
+  z-index: 3;
+  width: 210px;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .08em;
+  color: rgba(255, 255, 255, .3);
+  transition: opacity .5s ease, transform .6s var(--ease-premium);
+}
+.canvas-log-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  color: rgba(130, 221, 45, .68);
+}
+.canvas-log-head i {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 8px rgba(130, 221, 45, .9);
+  animation: hint-blink 2.2s ease-in-out infinite;
+}
+.canvas-log-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.canvas-log-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.canvas-log-list b { font-weight: 500; color: rgba(255, 255, 255, .58); font-variant-numeric: tabular-nums; }
+.canvas-log-list em { font-style: normal; color: rgba(255, 255, 255, .26); }
+.login.is-entrance-ready .canvas-log { opacity: 0; transform: translateY(12px); }
+
+.login-foot {
+  position: absolute;
+  right: 40px;
+  bottom: 16px;
+  z-index: 3;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  color: rgba(255, 255, 255, .3);
+}
+
+/* ── 接收端口：等电信号的意思，比登录卡小一圈 ────────────────── */
+.login-ghost {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  margin: auto;
+  width: min(300px, 100% - 48px);
+  aspect-ratio: 300 / 322;
+  border-radius: var(--r-xl);
+  border: 1px dashed rgba(130, 221, 45, .18);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(130, 221, 45, .05), transparent 62%),
+    linear-gradient(rgba(11, 16, 18, .5), rgba(11, 16, 18, .5));
+  display: grid;
+  place-content: center;
+  gap: 20px;
+  justify-items: center;
   pointer-events: none;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg 286deg,
-    rgba(130, 221, 45, .02) 286deg,
-    rgba(130, 221, 45, .18) 336deg,
-    rgba(190, 255, 130, .42) 357deg,
-    transparent 360deg
-  );
-  -webkit-mask: radial-gradient(circle, transparent 0 68%, #000 70% 100%);
-  mask: radial-gradient(circle, transparent 0 68%, #000 70% 100%);
-  animation: dial-spin 9s linear infinite;
 }
-/* 内圈虚线环反向慢转，给表盘加一层仪表层次 */
-.login-dial::before {
+.login-ghost::before,
+.login-ghost::after {
   content: '';
   position: absolute;
-  inset: 18%;
-  border-radius: 50%;
-  border: 1px dashed rgba(255, 255, 255, .09);
-  pointer-events: none;
-  animation: dial-spin 40s linear infinite reverse;
+  width: 22px; height: 22px;
+  border: 1px solid rgba(130, 221, 45, .5);
 }
-@keyframes dial-spin {
-  to { transform: rotate(360deg); }
-}
-.dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.dial-time { font-family: var(--font-mono); font-size: clamp(24px, 2.6vw, 34px); font-weight: 650; letter-spacing: -.02em; color: #fff; }
-.dial-date { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: var(--track-eyebrow); color: rgba(255, 255, 255, .5); }
+.login-ghost::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-radius: var(--r-sm) 0 0 0; }
+.login-ghost::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-radius: 0 0 var(--r-sm) 0; }
+/* 接收口：三层同心环 + 中央脉冲点 */
+.ghost-port { position: relative; display: grid; place-items: center; width: 86px; height: 86px; }
+.ghost-port i { position: absolute; border-radius: 50%; }
+.ghost-port i:nth-child(1) { width: 86px; height: 86px; border: 1px dashed rgba(130, 221, 45, .28); animation: dial-spin 26s linear infinite; }
+.ghost-port i:nth-child(2) { width: 52px; height: 52px; border: 1px solid rgba(130, 221, 45, .34); }
+.ghost-port i:nth-child(3) { width: 14px; height: 14px; background: rgba(130, 221, 45, .55); box-shadow: 0 0 14px rgba(130, 221, 45, .8); animation: port-pulse 1.9s ease-in-out infinite; }
+@keyframes port-pulse { 0%, 100% { transform: scale(.78); opacity: .45; } 50% { transform: scale(1.12); opacity: 1; } }
+.ghost-tag { font-family: var(--font-mono); font-size: 10px; letter-spacing: .22em; color: rgba(130, 221, 45, .62); }
+.ghost-note { font-size: 12px; letter-spacing: .08em; color: rgba(255, 255, 255, .42); }
 
-.canvas-plates { display: flex; align-items: stretch; gap: 14px; flex-wrap: wrap; }
-.login-plate {
-  border-radius: var(--r-lg);
-  border: 1px solid rgba(255, 255, 255, .1);
-  background: rgba(255, 255, 255, .06);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 12px 30px rgba(0, 0, 0, .25);
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+/* 接收口退场：电信号到达的瞬间让位给登录卡 */
+.ghost-leave-active { transition: opacity .3s ease, transform .42s var(--ease-premium); }
+.ghost-leave-to { opacity: 0; transform: scale(.9); }
+
+/* ── 电信号：从闸刀出线端子飞向接收口 ──────────────────────── */
+.login-signal {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
 }
-.login-plate.is-health { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; padding: 14px 18px; font-size: 13px; }
-.login-plate.is-health .eyebrow { grid-column: 1 / -1; }
-.health-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--red); box-shadow: 0 0 0 4px rgba(255, 90, 80, .2); }
-.health-dot.is-ok { background: var(--lime); box-shadow: 0 0 0 4px rgba(130, 221, 45, .2), 0 0 12px rgba(130, 221, 45, .6); }
-.plate-sub { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 11px; color: rgba(255, 255, 255, .5); }
-.cap-list {
-  list-style: none;
-  margin: 0;
-  padding: 14px 16px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 220px));
-  gap: 12px 20px;
-  flex: 1;
-  min-width: 0;
+/* 链路接续节点：空心环 + 中心亮点 */
+.signal-node circle {
+  fill: rgba(9, 13, 15, .92);
+  stroke: rgba(130, 221, 45, .38);
+  stroke-width: 1;
 }
-.cap-item { display: flex; gap: 10px; align-items: flex-start; }
-.cap-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-xs); color: var(--lime); background: rgba(130, 221, 45, .12); flex: none; }
-.cap-title { display: block; font-size: 12.5px; font-weight: 650; color: #fff; }
-.cap-desc { display: block; margin-top: 1px; font-size: 11.5px; color: rgba(255, 255, 255, .5); line-height: 1.45; }
-.login-foot { margin-top: 18px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .06em; color: rgba(255, 255, 255, .36); }
+.signal-node .signal-node-dot { fill: rgba(130, 221, 45, .74); stroke: 0; }
+.signal-track {
+  fill: none;
+  stroke: rgba(130, 221, 45, .2);
+  stroke-width: 1;
+  stroke-dasharray: 2 8;
+}
+/* 待机的链路：一条等电的虚线，缓慢向前爬 */
+.signal-idle {
+  fill: none;
+  stroke: rgba(130, 221, 45, .3);
+  stroke-width: 1;
+  stroke-dasharray: 5 11;
+  animation: signal-flow 2.6s linear infinite;
+}
+@keyframes signal-flow { to { stroke-dashoffset: -32; } }
+.signal-charge {
+  fill: none;
+  stroke: #ccff9c;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(170, 255, 110, .9));
+}
+.signal-head .signal-halo { fill: rgba(160, 255, 90, .2); }
+.signal-head .signal-core { fill: rgba(204, 255, 150, .92); }
+.signal-head .signal-pin { fill: #fff; }
 
 /* 右侧：珍珠舞台上的登录卡，随指针轻倾 */
 .login-side {
@@ -293,8 +488,6 @@
     radial-gradient(120% 90% at 0% 100%, rgba(76, 141, 255, .12), transparent 60%),
     linear-gradient(150deg, #252d2f 0%, #161d1e 58%, #101617 100%);
   box-shadow: 0 22px 60px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
-  /* 右移 100px；窄屏按比例收，避免卡片贴边或被裁。用 left 避开 GSAP 的 transform */
-  left: clamp(0px, calc((100vw - 960px) * .2083), 100px);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -422,22 +615,35 @@
 .success-orb circle { fill: none; stroke: rgba(15, 18, 20, .45); stroke-width: 2.4; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .success-orb path { fill: none; stroke: #0f1214; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
+/* 窄屏画布舞台收起，核心按钮随登录卡同列展示 */
+@keyframes dial-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .dial-sweep, .login-dial::before, .login-card::after { animation: none; }
-  .dial-sweep, .login-brand .brand-dot::after { display: none; }
+  .login-card::after, .login-stage-hint::before, .canvas-log-head i, .ghost-port i, .login-trigger::after { animation: none; }
+  .login-rail, .canvas-log { transition: none; }
 }
 
 @media (max-width: 1180px) {
-  .canvas-main { grid-template-columns: minmax(0, 1fr); }
-  .login-dial { display: none; }
+  .canvas-main { width: 48%; }
+  .login-stage { width: min(370px, 100%); }
+  .login-rail { width: min(540px, calc(62% - 32px)); left: 32px; grid-template-columns: 1.5fr 1fr 1fr 1.1fr 1.1fr; }
 }
 @media (max-width: 960px) {
   .login { grid-template-columns: minmax(0, 1fr); padding: 0; }
-  .login-canvas { padding: 24px; }
-  .canvas-main { display: none; }
-  .canvas-plates { display: none; }
-  .login-side { grid-column: 1; min-height: 100dvh; padding: 80px 16px 60px; }
-  .login-foot { position: absolute; bottom: 24px; left: 24px; margin: 0; }
+  .login-canvas { padding: 22px 20px 20px; }
+  .canvas-main { width: 100%; padding: 0; }
+  .login-stage { width: min(320px, 100%); gap: 12px; min-height: 400px; }
+  .login-side { grid-column: 1; grid-row: 1; min-height: 100dvh; padding: 76px 16px 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  /* 未接通时登录卡脱离布局，让能量核心独自居中 */
+  .login:not(.is-entrance-ready) .login-side .login-card { position: absolute; inset: 0; margin: auto; opacity: 0; pointer-events: none; }
+  /* 接通后画布舞台让位给登录卡 */
+  .login.is-entrance-ready .canvas-main { opacity: 0; pointer-events: none; }
+  .canvas-main { transition: opacity .5s ease; }
+  /* 手机上闸刀居中独撑全场，接收卡与读数都让位 */
+  .login-ghost { display: none; }
+  .canvas-log { display: none; }
+  .login-field { opacity: .52; }
+  .login-rail { display: none; }
+  .login-foot { right: auto; left: 20px; bottom: 14px; }
 }
 
 /* ── 工作台 · 主次布局（Bento） ──────────────────────────────── */
@@ -937,3 +1143,6 @@
 .cmd-ask-hint { margin: 0; font-size: 11.5px; }
 .cmd-ask-results { display: flex; flex-direction: column; gap: 8px; }
 .dash-net { height: 232px; border: 0; box-shadow: none; background: none; border-radius: var(--r-lg); }
+
+/* TEMP-DIAG */
+
