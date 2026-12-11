@@ -10,8 +10,10 @@ const emit = defineEmits<{ (e: 'search'): void; (e: 'reset'): void }>()
   <form class="search-form m-surface reveal" role="search" @submit.prevent="emit('search')">
     <slot />
     <div class="search-actions">
-      <Button variant="ghost" icon="refresh" @click="emit('reset')">重置</Button>
-      <Button variant="primary" icon="search" type="submit" :loading="loading">查询</Button>
+      <slot name="actions">
+        <Button variant="ghost" icon="refresh" @click="emit('reset')">重置</Button>
+        <Button variant="primary" icon="search" type="submit" :loading="loading">查询</Button>
+      </slot>
     </div>
   </form>
 </template>

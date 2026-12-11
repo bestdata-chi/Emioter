@@ -59,6 +59,7 @@ const COMPONENT_MAP: Record<string, () => Promise<{ default: Component }>> = {
   'notify/message-template/index': () => import('@/views/notify/MessageTemplates.vue'),
   'notify/send-config/index': () => import('@/views/notify/SendConfigs.vue'),
   'notify/alarm/index': () => import('@/views/notify/AlarmRecords.vue'),
+  'industry-template/measurement-template/index': () => import('@/views/industry-template/MeasurementTemplate.vue'),
 }
 
 /** 路由名由路径推导：/system/user → system-user */

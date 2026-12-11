@@ -61,6 +61,7 @@ function clearSelection() {
       <div class="stack">
         <SearchForm v-if="$slots.search" :loading="list.loading.value" @search="list.search()" @reset="list.reset()">
           <slot name="search" :query="list.query" />
+          <template v-if="$slots['search-actions']" #actions><slot name="search-actions" /></template>
         </SearchForm>
 
         <Panel class="reveal" :title="tableTitle" :meta="`共 ${list.total.value} 条`">

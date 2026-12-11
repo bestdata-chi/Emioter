@@ -8,6 +8,8 @@ export const APP = Object.freeze({
   subtitle: 'Easy Manage IOT',
   version: 'v1.0.1',
   copyright: `© ${new Date().getFullYear()} 通用后台管理系统`,
+  /** 项目 ID：读 .env 的 VITE_PROJECT_ID，后续所有项目 ID 统一从 APP.projectId 取，勿在业务代码写死 */
+  projectId: import.meta.env?.VITE_PROJECT_ID ?? '',
 })
 
 /* ── 导航 ─────────────────────────────────────────────────── */

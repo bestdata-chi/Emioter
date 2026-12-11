@@ -1,6 +1,6 @@
 # 通用后台管理脚手架项目地图
 
-> 用于后续业务开发和排障；“已确认”表示代码链路已核对。`czy_*` 表结构已于 2026-11-13 通过 MySQL 只读连接核验；`czy_notify_template` 与消息中心菜单（V11）、发送配置键与菜单（V12）、场景五表与场景联动菜单（V13）、告警已读/处理字段与告警记录菜单（V14）已于 2026-11-24 应用后核验；数据转发三表、转发列表/转发目标菜单与按钮权限（V15）已于 2026-12-01 应用后核验；新增一级目录「数据中心」并迁入数据监测、转发列表、转发目标（V16）已于 2026-12-02 应用后核验；物模型计算值与公式字段（V17）已于 2026-12-02 应用后核验；设备分组表、设备归属字段与菜单权限（V18）已于 2026-12-03 应用后核验；历史报表菜单与查询/导出权限（V19）已于 2026-12-03 应用后核验；历史报表菜单迁入数据中心并排第二位（V20）已于 2026-12-03 应用后核验。
+> 用于后续业务开发和排障；“已确认”表示代码链路已核对。`czy_*` 表结构已于 2026-11-13 通过 MySQL 只读连接核验；`czy_notify_template` 与消息中心菜单（V11）、发送配置键与菜单（V12）、场景五表与场景联动菜单（V13）、告警已读/处理字段与告警记录菜单（V14）已于 2026-11-24 应用后核验；数据转发三表、转发列表/转发目标菜单与按钮权限（V15）已于 2026-12-01 应用后核验；新增一级目录「数据中心」并迁入数据监测、转发列表、转发目标（V16）已于 2026-12-02 应用后核验；物模型计算值与公式字段（V17）已于 2026-12-02 应用后核验；设备分组表、设备归属字段与菜单权限（V18）已于 2026-12-03 应用后核验；历史报表菜单与查询/导出权限（V19）已于 2026-12-03 应用后核验；历史报表菜单迁入数据中心并排第二位（V20）已于 2026-12-03 应用后核验；新增一级目录「行业模板」与二级页面「测点模版」（V21）、测点模版按钮权限（V22）已于 2026-12-11 应用后核验；测点模版业务表 `czy_point_type_template` / `czy_point_type_template_base` 由用户建表，前后端 CRUD 已接好并按项目 ID 隔离；基础模版表新增图标字段（V23）已于 2026-12-11 应用后核验；测点类型授权按钮权限（V24）已于 2026-12-11 应用后核验，按钮暂为占位。
 
 ## 一、项目总览
 
@@ -96,6 +96,7 @@
 | 发送配置（分组表单） | `/notify/send-config` | `views/notify/SendConfigs.vue` | `api/notify.ts`；发送配置接口 | 密钥掩码展示，留空保持原值；环境变量来源字段只读并标注 |
 | 转发列表（星图 / 表格 / 记录抽屉） | `/data-monitor/forward` | `views/data-monitor/ForwardRules.vue` + `components/business/ForwardRuleStarMap.vue` | `api/forward.ts`；转发接口 | 新增走三步向导（基本信息 → 选择设备 → 转发目标，一次提交）；星图参考物模型但不显示中心点，环形排布规则（节点只显示名称），点击规则展开绑定目标、点击目标反查引用它的规则；右侧详情用「转发目标 / 已绑定设备」两张带分类色与激活动画的统计卡，默认目标，设备列表取已加载设备；支持名称/编码查询，启停不单独占筛选项——查询框内输入「启用 / 停用」即按启停过滤（`utils/search.ts` 解析，表格与星图同一套规则，只有整串正好是状态词才转换）；支持画布拖拽；行内配置设备、编辑、启停、删除、转发记录抽屉（查询/导出/分页） |
 | 转发目标（方块卡片 / 详情分栏） | `/data-monitor/forward-target` | `views/data-monitor/ForwardTargets.vue` | `api/forward.ts`；转发接口 | 协议色条 + 级联落位动画的方块卡片，按 tcp/udp/http 配色；TCP/UDP 填 IP+端口、HTTP 填完整 API 地址；新增后弹规则绑定，修改规则 `target_ids`；查询、导出、分页复用 `ListPage`。卡片整块可点（Enter/Space 等效）进入详情态：左侧目标档案（面包屑返回、协议色图标、地址铭牌、负责人/联系方式/转发方式/创建时间/备注、绑定规则/编辑/删除），右侧该目标的转发记录（关键词与状态筛选、刷新、导出、分页，列宽等分不横向滚动，空态/无 `data:forward:list` 权限分别提示）；`Esc` 或面包屑返回列表，详情态隐藏卡片列表分页（`ListPage` 新增 `hide-pagination`） |
+| 测点模版（列表 / 基础模版生成 / 增删改 / 导出） | `/industry-template/measurement-template` | `views/industry-template/MeasurementTemplate.vue`（单根节点，弹窗放 `ListPage` 默认插槽）、`views/industry-template/TemplateCreateDialog.vue` | `api/pointTypeTemplate.ts`；`PointTypeTemplateController` → `PointTypeTemplateService` → `PointTypeTemplateMapper`；V21 建菜单、V22 建按钮权限 `industry:measurement-template:list/add/edit/remove`、V23 给基础表加 `icon`、V24 建 `industry:measurement-template:grant`（占位按钮）；新增先选「从基础模版中选 / 自定义」，基础模版弹窗左侧可拖入右侧改名换图标并一次批量生成，批量接口单事务校验；打开弹窗时按原始名称反查本项目已生成的基础模版并回显到右侧，左侧隐藏已选项，右侧改动走 `update` 保留原记录 id、新选项走批量新增；基础表 icon 在左侧目录（蓝色图标徽标）与右侧下拉都以图标+编码回显，每次打开新增都重拉基础表避免缓存旧图标；新增按钮从页头移到查询区，顺序为「查询」（蓝）/「重置」/「新增测点类型」（蓝）/「测点类型授权」（占位）；（`SearchForm` 增加可替换的 `#actions` 插槽，`ListPage` 转发为 `#search-actions`，其他页面默认布局不变）；全部请求由 API 层统一带 `projectId`（来源 `APP.projectId` / `VITE_PROJECT_ID`） | 前端 44 项单测、类型检查、后端服务 9 项单测通过；浏览器视觉走查与真机联调待做 |
 | 无菜单 / 无匹配页面 | `/no-access` / 通配路径 | `views/NoAccess.vue`、`views/NotFound.vue` | 路由与会话状态 | 已确认 |
 
 | 公共能力 | 文件入口 | 用途 |
@@ -111,12 +112,14 @@
 | 请求与会话 | `api/http.ts`、`api/session.ts`、`composables/auth.ts`、`router/index.ts` | 响应解包、存储、401 处理、动态路由与会话清理 |
 | 外观与动效 | `composables/appearance.ts`、`motion.ts`、`focus.ts` | 主题、密度、GSAP、浮层层级与焦点 |
 | 样式 | `styles/tokens.css`、`base.css`、`materials.css`、`components.css`、`instruments.css`、`layout.css`、`pages.css` | 顺序加载的七层样式 |
+| 全局配置 | `.env.example`（模板）/ `.env`（本地生效）的 `VITE_PROJECT_ID`，经 `src/data/index.ts` 的 `APP.projectId` 暴露 | 品牌信息与 `projectId`（当前 `A2001012100001`）；项目 ID 唯一配置源是 env，业务代码统一读 `APP.projectId`，不在业务代码写死。Vite 不加载 `.env.example`，新人需 `cp .env.example .env` 后才会生效；Node 测试无 `import.meta.env`，取值回退空串 |
+| 测点模版 | `business/industry` 的 `PointTypeTemplateController/Service/Mapper`；`czy_point_type_template`、`czy_point_type_template_base` | 按 `project_id` 隔离的增删改查与 CSV 导出；基础模版表提供 `point_type_name` / `icon`，新建时批量生成，`point_type_old_name` 由服务端按基础表回填、`is_base_template` 由服务端判定（1 基础 / 0 自定义），前端可改写名称与图标但不信任其原始名称与来源；批量新增先校验全部再单事务落库；`id` 规则：基础模版直接沿用 `czy_point_type_template_base.id`（B 开头），自定义用 `D` + 全表 D 开头最大数字自增（事务内按条递增）。两张业务表无审计四字段，属用户给定结构的例外 |
 
 ## 四、场景剧本
 
 **登录与切换账号**：`Login.vue` → `authApi.login` → `AuthController.login` → `AuthService.login` → `AuthMapper` 校验账号、写登录日志 → `JwtService` 生成独立 token、`TokenStore` 写 Redis → `/auth/me` 取角色和权限 → `/auth/routes` 取菜单 → `router/index.ts` 注册页面；退出同步清除会话、菜单、路由和引用缓存，旧请求以会话版本判定是否仍可写回。
 
-**菜单分组**：一级菜单为 工作台 / 数据中心 / 数据监测系统 / 消息中心 / 系统管理。V16 新建一级目录「数据中心」（410，`/data-center`），把数据监测（404）、转发列表（406）、转发目标（407）从「数据监测系统」（400）迁入；400 保留设备管理、物模型、网络组件、场景联动。只改 `parent_id` 与 `sort`，页面 `path` 仍为 `/data-monitor/*`，已有链接不受影响；新目录同时补授给持有被迁页面的角色，避免非超管账号的子菜单脱离父级。侧栏一级分组可在 `Sidebar.vue` 内点击标题收起 / 展开，默认全部收起、自动展开当前页所在分组，状态存 `scaffold.nav.collapsed`，图标栏模式下不生效。
+**菜单分组**：一级菜单为 工作台 / 数据中心 / 数据监测系统 / 消息中心 / 行业模板 / 系统管理。V21 新增一级目录「行业模板」（600，`/industry-template`）及其下「测点模版」（601，`/industry-template/measurement-template`，页面组件 `industry-template/measurement-template/index`，权限 `industry:measurement-template:list`），排序 8 位于消息中心之后、系统管理之前，超管已授权。V22 在 601 下补「新增 / 编辑 / 删除模版」按钮权限（6011-6013，权限码 `industry:measurement-template:add/edit/remove`），超管已授权。V16 新建一级目录「数据中心」（410，`/data-center`），把数据监测（404）、转发列表（406）、转发目标（407）从「数据监测系统」（400）迁入；400 保留设备管理、物模型、网络组件、场景联动。只改 `parent_id` 与 `sort`，页面 `path` 仍为 `/data-monitor/*`，已有链接不受影响；新目录同时补授给持有被迁页面的角色，避免非超管账号的子菜单脱离父级。侧栏一级分组可在 `Sidebar.vue` 内点击标题收起 / 展开，默认全部收起、自动展开当前页所在分组，状态存 `scaffold.nav.collapsed`，图标栏模式下不生效。
 
 **新增用户**：`Users.vue` → `/system/users/options` 取引用选项 → `FormDialog` 校验 → `systemApi.users.create` → `SystemManagementController.createUser` → `SystemManagementService.createUser` → 用户表与角色、岗位关联表 → 列表重载；操作日志由公共切面记录。
 
@@ -224,6 +227,7 @@
 | 消息模板 | `notify:template:list/add/edit/remove/test` | 查询导出 / 新增 / 编辑 / 删除 / 测试发送 |
 | 告警记录 | `notify:alarm:list/read/handle/remove` | 查询导出 / 标为已读 / 处理 / 删除 |
 | 发送配置 | `notify:config:list/edit` | 查看配置 / 保存配置 |
+| 测点模版 | `industry:measurement-template:list/add/edit/remove/grant` | 查询导出 / 新增（自定义与基础模版批量共用 add）/ 编辑 / 删除（全部按项目 ID 隔离）/ 测点类型授权（V24 占位按钮，未接弹窗与接口） |
 | 场景联动 | `data:scene:list/add/edit/remove/enable` | 查询导出 / 新增 / 编辑 / 删除 / 启停 |
 | 转发列表 | `data:forward:list/add/edit/remove/config/enable` | 规则查询导出 / 新增 / 编辑 / 删除 / 配置设备 / 启停（转发记录随 `list`） |
 | 转发目标 | `data:forward-target:list/add/edit/remove` | 目标查询导出 / 新增 / 编辑（含绑定规则）/ 删除 |
