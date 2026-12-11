@@ -20,6 +20,38 @@ export interface DashboardSummary {
   dailyOps: Array<{ date: string; total: number; failed: number }>
 }
 
+/** 工作台实时监测读数：设备档案 + 一条物模型测点。 */
+export interface WorkbenchField {
+  /** 物模型扁平编码（父链以 '_' 连接），与时序库测点编码一致 */
+  code: string
+  name: string
+  unit: string
+  sourceType: 'report' | 'fixed' | 'calculated'
+  value: number | null
+  /** 测值上报时间戳（毫秒） */
+  time: number | null
+  minValue: number | null
+  maxValue: number | null
+  state: 'ok' | 'warn' | 'bad' | 'off'
+}
+
+export interface WorkbenchRow {
+  deviceId: number
+  deviceCode: string
+  deviceName: string
+  category: string
+  location: string | null
+  groupName: string | null
+  communicationStatus: 1 | 2 | 3
+  deviceStatus: number
+  field: WorkbenchField
+}
+
+export interface WorkbenchMeasurements {
+  rows: WorkbenchRow[]
+  cachedAt: number
+}
+
 export interface GeneratorFile {
   name: string
   path: string
@@ -52,6 +84,7 @@ export function createPortalApi(client: HttpClient) {
     health: () => client.get<HealthStatus>('/health'),
     dashboard: {
       summary: (query?: QueryParams) => client.get<DashboardSummary>('/dashboard/summary', query),
+      measurements: () => client.get<WorkbenchMeasurements>('/data-monitor/workbench/measurements'),
     },
     generator: {
       tables: {

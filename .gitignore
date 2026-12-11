@@ -42,6 +42,7 @@
 /.playwright-cli
 /output
 /.openidea
+/design-preview
 
 
 scaffold-vue/.npm-cache/

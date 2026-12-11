@@ -32,6 +32,18 @@ public interface DeviceThingModelMapper {
             """)
     List<Map<String, Object>> selectPublicFields(@Param("deviceId") Long deviceId);
 
+    /** 工作台物模型读数：额外取量程上下限，供接近边界与超限着色。 */
+    @Select("""
+            SELECT tm.id, tm.parent_id AS parentId, tm.code, tm.name, tm.data_type AS dataType,
+                   tm.source_type AS sourceType, tm.unit, tm.min_value AS minValue,
+                   tm.max_value AS `maxValue`, tm.step_value AS stepValue
+            FROM czy_device_thing_model dm
+            JOIN czy_thing_model tm ON tm.root_id = dm.thing_model_id
+            WHERE dm.device_id = #{deviceId}
+            ORDER BY dm.sort, tm.parent_id, tm.sort, tm.id
+            """)
+    List<Map<String, Object>> selectWorkbenchFields(@Param("deviceId") Long deviceId);
+
     @Select("""
             SELECT d.device_code FROM czy_device_thing_model dm
             JOIN czy_device d ON d.id = dm.device_id AND d.deleted = 0

@@ -51,7 +51,8 @@
 | --- | --- | --- | --- | --- |
 | 认证与路由 | `scaffold-system/src/main/java/com/scaffold/system/controller/AuthController.java` | 同包域 `service/AuthService.java`、`SystemPermissionResolver.java` | `mapper/AuthMapper.java`；用户、角色、菜单及关联表、登录日志 | 已确认 |
 | 用户、角色、组织、菜单、字典、参数 | `scaffold-system/src/main/java/com/scaffold/system/controller/SystemManagementController.java` | `service/SystemManagementService.java` | `mapper/SystemManagementMapper.java`；各 `sys_*` 管理表 | 已确认 |
-| 工作台 | `scaffold-system/src/main/java/com/scaffold/system/controller/DashboardController.java` | `service/DashboardService.java` | `mapper/DashboardMapper.java`；用户、角色、两类日志 | 已确认 |
+| 工作台概览 | `scaffold-system/src/main/java/com/scaffold/system/controller/DashboardController.java` | `service/DashboardService.java` | `mapper/DashboardMapper.java`；用户、角色、两类日志 | 已确认 |
+| 工作台监测读数 | `scaffold-business/src/main/java/com/scaffold/business/dashboard/controller/WorkbenchController.java` | `business.dashboard.service.WorkbenchService`（Redis 15 秒快照、量程状态判定） | `DeviceMapper.selectPage`、`DeviceThingModelMapper.selectWorkbenchFields`、`DeviceService.getThingModelNowData`（时序库） | 代码已实现，单测通过 |
 | 日志查询、导出与清理 | `scaffold-system/src/main/java/com/scaffold/system/controller/MonitorController.java` | `service/SystemManagementService.java` | `mapper/SystemManagementMapper.java`；两类日志 | 已确认 |
 | 日志统计与当日泳道 | 同上 | `service/MonitorStatsService.java` | `mapper/MonitorStatsMapper.java`；两类日志（只读） | 已确认 |
 | 代码生成 | `scaffold-generator/src/main/java/com/scaffold/generator/controller/GeneratorController.java` | `service/GeneratorService.java` | `mapper/GeneratorMapper.java`；`information_schema`、两张生成配置表 | 已确认 |
@@ -72,7 +73,7 @@
 | 前端功能 | 路由 | 页面文件 | API 文件 / 后端模块 | 来源 |
 | --- | --- | --- | --- | --- |
 | 登录（全幅画布、神经网络背景、时钟、服务健康） | `/login` | `views/Login.vue` + `components/NeuralNet.vue` | `api/auth.ts`、`portal.ts` 的 `health`；认证 | 已确认 |
-| 工作台（设备统计、实时连接状态、类型分布、常用入口、物模型） | `/dashboard` | `views/Dashboard.vue` | `api/portal.ts` 聚合设备与物模型数据；`composables/deviceStatus.ts` 订阅通信状态；`composables/menuUsage.ts` 按账号记录本机菜单点击并排序入口 | 已确认 |
+| 工作台（设备统计、实时监测表、趋势、设备物模型 3D、连接状态、异常聚焦、常用入口与物模型） | `/dashboard` | `views/Dashboard.vue` + `components/business/ThingModel3dCard.vue` | `api/portal.ts` 聚合概览与监测读数；`api/device.ts` 取选中测点历史；`composables/deviceStatus.ts` 订阅通信状态；`composables/menuUsage.ts` 排序入口 | 代码已实现，浏览器截图核对 |
 | 用户（列表 / 看板） | `/system/user` | `views/system/Users.vue` | `api/system.ts`；系统管理 | 已确认 |
 | 角色（列表 / 权限矩阵 / 溯源·图谱舞台） | `/system/role` | `views/system/Roles.vue` + `components/business/PermissionTrace.vue` | 同上 + `permissions/graph` | 已确认 |
 | 菜单（表格 / 导航星系·图谱舞台 + 侧栏预览） | `/system/menu` | `views/system/Menus.vue` + `components/business/MenuStarMap.vue` | 同上 | 已确认 |
@@ -120,6 +121,8 @@
 **新增用户**：`Users.vue` → `/system/users/options` 取引用选项 → `FormDialog` 校验 → `systemApi.users.create` → `SystemManagementController.createUser` → `SystemManagementService.createUser` → 用户表与角色、岗位关联表 → 列表重载；操作日志由公共切面记录。
 
 **分配权限**：`Roles.vue` → 菜单树与角色菜单接口 → `PermissionTree` 勾选菜单 / 按钮、选择数据范围 → `PUT /system/roles/{id}` → 更新角色及关联表 → 重新登录加载新权限；停用或删除角色不能提供菜单与操作权限。
+
+**工作台数据台**：`Dashboard.vue` 并行取 `portalApi.dashboard.summary`（5 项设备读数、常用物模型）与 `portalApi.dashboard.measurements`（工作台监测读数）→ `WorkbenchService` 从 `czy_device` 取前 50 台设备（含停用，按设备 ID 倒序），用 `selectWorkbenchFields` 拼父链测点编码，逐台调 `DeviceService.getThingModelNowData` 读时序库最新值，按 `min_value`/`max_value` 判定 `ok`/`warn`（接近边界 10%）/`bad`（超限）/`off`（无测值），有值测点排前；聚合快照写 Redis `scaffold:workbench:measurements`（TTL 15 秒），时序库单台失败只让该行读数为空。点表格行 → `ThingModel3dCard.vue` 按 `category` 切换等距 3D 设备本体（水位尺 / 管道转子 / 流速三叶 / 测斜管曲线 / GNSS 三脚架 / 通用传感器）并刷新悬浮属性牌；趋势复用 `GET /data-monitor/devices/{id}/history`，本地时序库历史为空时显示空态并给「打开历史数据」入口。不新建 MySQL 表，测值不落 MySQL。
 
 **泳道定位明细**：`Dashboard.vue` / `OperLog.vue` 的 `Swimlane` → `GET /monitor/oper-logs/timeline` → `MonitorStatsService.operTimeline` 按模块聚合 → 点击时间块以模块名写入操作日志关键词并滚到明细；工作台跳转通过 `pathOf('monitor/operlog/index')` 取当前账号可访问路径。
 
@@ -169,6 +172,7 @@
 | 验证码 / 登录 / 退出 | `GET /auth/captcha`、`POST /auth/login`、`POST /auth/logout` | `AuthController` | 已确认 |
 | 用户、路由、修改密码 | `GET /auth/me`、`GET /auth/routes`、`PUT /auth/password` | 同上 | 已确认 |
 | 工作台 | `GET /dashboard/summary`（含 `trendPrev`、`dailyOps`；`stats` 含 `menus` 菜单项、`depts` 部门数） | `DashboardController` | 已确认 |
+| 工作台监测读数 | `GET /data-monitor/workbench/measurements`（设备 + 物模型测点 + 时序库最新值，15 秒缓存，有值测点优先，最多 50 条） | `WorkbenchController`（`data:device:list`） | 单测通过；本地浏览器联调通过 |
 | 权限溯源图 | `GET /system/permissions/graph` | `SystemManagementController`（`system:role:list`） | 已确认 |
 | 用户 | `GET/POST /system/users`（列表支持 `postId` 岗位过滤）、`PUT/DELETE /system/users/{id}` | `SystemManagementController` | 已确认 |
 | 用户引用 / 导出 / 状态 / 密码 | `GET /system/users/options`、`GET /system/users/export`、`PUT /system/users/{id}/status`、`PUT /system/users/{id}/password` | 同上 | 已确认 |
@@ -233,6 +237,7 @@
 ## 九、特殊机制备忘
 
 - Redis token key 前缀为 `auth:token:`；退出删除当前 token，每次登录的 JWT 带独立 ID。
+- 工作台聚合快照 key `scaffold:workbench:measurements`，TTL 15 秒；Redis 不可用或反序列化失败时降级查库，不阻塞页面渲染。
 - JWT 签名密钥读取必填环境变量 `JWT_SECRET`，UTF-8 编码至少 32 字节且不能全为空白；缺失或长度不足时阻止启动。
 - 验证码保存在 Redis、验证时消费；当前开发底座接口返回四位字符供页面显示。
 - `session.ts` 统一管理 localStorage / sessionStorage；会话清理两处都清，外观设置独立保留。
